@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Manga Library Scraper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body class="dark">
+  <!-- Header -->
+  <div class="header anim-1">
+    <div class="header-title">
+      <img src="icons/icon-48.png" class="header-logo" alt="Logo">
+      <span>Manga Library Scraper</span>
+    </div>
+    <button id="btnThemeToggle" class="theme-toggle-btn" title="Toggle Light / Dark theme">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="5"></circle>
+        <line x1="12" y1="1" x2="12" y2="3"></line>
+        <line x1="12" y1="21" x2="12" y2="23"></line>
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+        <line x1="1" y1="12" x2="3" y2="12"></line>
+        <line x1="21" y1="12" x2="23" y2="12"></line>
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- URL -->
+  <div class="field anim-2">
+    <label for="siteUrl">Website / Bookmark URL</label>
+    <div class="input-wrap">
+      <input type="text" id="siteUrl" placeholder="https://mangadex.org/">
+    </div>
+  </div>
+
+  <!-- Account Selector -->
+  <div class="field anim-2">
+    <div class="field-header">
+      <label for="accountSelect">Saved Accounts</label>
+      <button id="btnSaveAccount" class="link-action">+ Save Account</button>
+    </div>
+    <div class="account-select-row">
+      <div class="custom-select" id="customAccountSelect">
+        <div class="custom-select-trigger" id="customAccountTrigger">
+          <span id="customAccountSelectedText">-- Select or add new --</span>
+          <svg class="custom-select-arrow" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </div>
+        <div class="custom-select-options" id="customAccountOptions"></div>
+        <select id="accountSelect" style="display: none;"></select>
+      </div>
+      <button id="btnDeleteAccount" class="btn-icon-del" title="Delete selected account" disabled>✕</button>
+    </div>
+  </div>
+
+  <!-- Credentials -->
+  <div class="field anim-2">
+    <label for="username">Account / Email</label>
+    <div class="input-wrap">
+      <input type="text" id="username" placeholder="name@example.com">
+    </div>
+  </div>
+
+  <div class="field anim-2">
+    <label for="password">Password</label>
+    <div class="input-wrap">
+      <input type="password" id="password" placeholder="••••••••••••">
+      <button type="button" id="btnTogglePwd" class="btn-toggle-pwd" title="Show/Hide password">
+        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toggle Switch Checkbox -->
+  <div class="checkbox-card anim-3">
+    <label class="toggle-header" for="fetchDetails">
+      <span class="toggle-title">Fetch details (total & read chapters)</span>
+      <span class="switch-wrap">
+        <input type="checkbox" id="fetchDetails">
+        <span class="switch-slider"></span>
+      </span>
+    </label>
+    <div class="hint-text">Unchecked: Fast scrape of 3,300+ manga in ~15s.</div>
+  </div>
+
+  <!-- Control Buttons & Progress -->
+  <div class="btn-row anim-3">
+    <button id="btnStart" class="btn-main">
+      <span class="btn-spinner"></span>
+      <span id="btnStartText">Start Scrape</span>
+    </button>
+    <button id="btnStop" class="btn-stop" disabled>Stop</button>
+  </div>
+  <div class="progress-bar-track" id="progressTrack">
+    <div class="progress-bar-fill"></div>
+  </div>
+
+  <!-- 2x2 Export Grid -->
+  <div class="section-label anim-4">Export Data:</div>
+  <div class="export-grid anim-4">
+    <button id="btnExportTxt" class="btn-export">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8" fill="none" stroke="currentColor" stroke-width="2"></polyline><line x1="16" y1="13" x2="8" y2="13" stroke="currentColor" stroke-width="2"></line><line x1="16" y1="17" x2="8" y2="17" stroke="currentColor" stroke-width="2"></line></svg>
+      <span>Export TXT (.txt)</span>
+    </button>
+    <button id="btnExportMd" class="btn-export">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path><path d="M7 15V9l3 3 3-3v6M17 12l2 2m0-4l-2 2" fill="none" stroke="currentColor" stroke-width="2"></path></svg>
+      <span>Export MD (.md)</span>
+    </button>
+    <button id="btnExportCsv" class="btn-export">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8" fill="none" stroke="currentColor" stroke-width="2"></polyline><circle cx="10" cy="14" r="1.5"></circle><circle cx="14" cy="14" r="1.5"></circle></svg>
+      <span>Export CSV (.csv)</span>
+    </button>
+    <button id="btnExportJson" class="btn-export">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8" fill="none" stroke="currentColor" stroke-width="2"></polyline><path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1M14 12a1 1 0 0 1 1 1v1a1 1 0 0 0 1 1 1 1 0 0 0-1 1v1a1 1 0 0 1-1 1" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>
+      <span>Export JSON (.json)</span>
+    </button>
+  </div>
+
+  <!-- Footer Info -->
+  <div class="footer-bar anim-5">
+    <span id="savedCount">Saved: 0 manga</span>
+    <button id="btnClear" class="link-action btn-clear">Clear Cache</button>
+  </div>
+
+  <!-- Terminal Status Box -->
+  <div class="status-box anim-5">
+    <span class="status-dot"></span>
+    <div id="status">Ready...</div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

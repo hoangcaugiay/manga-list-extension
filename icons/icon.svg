@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF671F"/>
+      <stop offset="100%" stop-color="#D92B10"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#grad)"/>
+  <!-- Manga book shape -->
+  <path d="M64 42 C72 35, 88 33, 104 36 L104 88 C88 85, 72 87, 64 94 C56 87, 40 85, 24 88 L24 36 C40 33, 56 35, 64 42 Z" fill="#FFFFFF"/>
+  <path d="M64 44 L64 94" stroke="#D92B10" stroke-width="3" stroke-linecap="round"/>
+  <!-- Bookmark ribbon -->
+  <path d="M59 22 L69 22 L69 46 L64 42 L59 46 Z" fill="#FFD700"/>
+  <!-- Book page lines -->
+  <line x1="34" y1="50" x2="56" y2="50" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="34" y1="60" x2="56" y2="60" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="34" y1="70" x2="50" y2="70" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="72" y1="50" x2="94" y2="50" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="72" y1="60" x2="94" y2="60" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="72" y1="70" x2="88" y2="70" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

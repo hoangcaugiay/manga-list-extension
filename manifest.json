@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Manga Library Scraper",
+  "version": "1.2.0",
+  "description": "Scrape manga bookmark library and export to TXT, MD, CSV, JSON.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "manga-scraper@extension.local",
+      "strict_min_version": "109.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.mangadex.org/*",
+        "*://auth.mangadex.org/*"
+      ],
+      "js": [
+        "adapters/mangadex.js",
+        "content.js"
+      ],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_title": "Manga Library Scraper",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  }
+}
