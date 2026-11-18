@@ -91,6 +91,15 @@ manga-list-extension/
 
 ---
 
+## ⚠️ Disclaimer
+
+- This project is an independent open-source tool developed purely for **personal backup and educational purposes**.
+- It is **not** officially affiliated with, endorsed, maintained, or sponsored by MangaDex or any associated parties.
+- All manga titles, metadata, and trademarks referenced are the intellectual property of their respective creators and copyright owners.
+- The extension does not download, host, cache, or distribute any copyrighted manga pages, scans, or chapter images.
+
+---
+
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE).
