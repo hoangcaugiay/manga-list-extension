@@ -1,10 +1,44 @@
 // adapters/mangadex.js - MangaDex Scraper Adapter (Fast Mode & Markdown/TXT Support)
+if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") {
+  globalThis.browser = globalThis.chrome;
+}
 const MangaDexAdapter = {
   name: "MangaDex",
   stopRequested: false,
 
   match(url) {
     return url.includes("mangadex.org");
+  },
+
+  async getCurrentUser() {
+    const tokenInfo = this.findTokenInData();
+    if (!tokenInfo) return null;
+
+    // 1. Try reading directly from OIDC profile in localStorage / sessionStorage
+    if (tokenInfo.data) {
+      const p = tokenInfo.data.profile || tokenInfo.data.user || tokenInfo.data;
+      if (p.preferred_username) return p.preferred_username;
+      if (p.username) return p.username;
+      if (p.email) return p.email;
+      if (p.name) return p.name;
+    }
+
+    // 2. Fallback: fetch from /user/me API
+    const token = await this.getAccessToken();
+    if (token) {
+      try {
+        const res = await this.authFetch("https://api.mangadex.org/user/me", token);
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data?.attributes?.username) {
+            return json.data.attributes.username;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Token exists and valid, but username field not parsed
+    return "Active (Logged In)";
   },
 
   async fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
@@ -96,37 +130,46 @@ const MangaDexAdapter = {
     }
   },
 
-  async authFetch(url, currentToken, retryCount = 0) {
-    const headers = { "Content-Type": "application/json" };
+  async authFetch(url, currentToken, options = {}, retryCount = 0) {
+    let reqOptions = {};
+    let retry = 0;
+    if (typeof options === "number") {
+      retry = options;
+    } else if (options && typeof options === "object") {
+      reqOptions = options;
+      retry = retryCount || 0;
+    }
+
+    const headers = { "Content-Type": "application/json", ...(reqOptions.headers || {}) };
     if (currentToken) {
       headers["Authorization"] = `Bearer ${currentToken}`;
     }
 
     try {
-      let res = await this.fetchWithTimeout(url, { headers, credentials: "include" }, 6000);
+      let res = await this.fetchWithTimeout(url, { ...reqOptions, headers, credentials: "include" }, 6000);
 
-      if (res.status === 429 && retryCount < 2) {
+      if (res.status === 429 && retry < 2) {
         console.warn("[MangaScraper] 429 Rate Limit encountered, waiting 2.5s...");
         await this.delay(2500);
-        return this.authFetch(url, currentToken, retryCount + 1);
+        return this.authFetch(url, currentToken, reqOptions, retry + 1);
       }
 
-      if ((res.status === 401 || res.status === 403) && retryCount === 0) {
+      if ((res.status === 401 || res.status === 403) && retry === 0) {
         const tokenInfo = this.findTokenInData();
         if (tokenInfo && tokenInfo.data?.refresh_token) {
           const newToken = await this.refreshAccessToken(tokenInfo.data.refresh_token, tokenInfo.key, tokenInfo.data, tokenInfo.source);
           if (newToken) {
             headers["Authorization"] = `Bearer ${newToken}`;
-            return this.authFetch(url, newToken, 1);
+            return this.authFetch(url, newToken, reqOptions, 1);
           }
         }
       }
 
       return res;
     } catch (err) {
-      if (retryCount < 1) {
+      if (retry < 1) {
         await this.delay(1000);
-        return this.authFetch(url, currentToken, retryCount + 1);
+        return this.authFetch(url, currentToken, reqOptions, retry + 1);
       }
       throw err;
     }
@@ -162,7 +205,12 @@ const MangaDexAdapter = {
       console.warn("Could not fetch manga status:", e);
     }
 
-    const { mangaList: cachedList = [] } = await browser.storage.local.get("mangaList");
+    const rawUser = options.accountKey || (await this.getCurrentUser()) || options.username || "default";
+    const accountKey = String(rawUser).trim().toLowerCase().replace(/[^a-z0-9_@.-]/g, "_");
+    const storageKey = `mangaList_${accountKey}`;
+
+    const storageRes = await browser.storage.local.get([storageKey, "mangaList"]);
+    const cachedList = storageRes[storageKey] || storageRes.mangaList || [];
     const existingMap = new Map();
     for (const item of cachedList) {
       if (item && item.id) existingMap.set(item.id, item);
@@ -172,29 +220,66 @@ const MangaDexAdapter = {
     let offset = 0;
     const limit = 100;
     let allManga = [];
-    let total = 0;
+    let totalFollows = 0;
 
-    do {
-      if (this.stopRequested) {
-        onProgress("Stopped by user request.");
-        return cachedList;
+    // 1. Fetch followed manga
+    try {
+      do {
+        if (this.stopRequested) {
+          onProgress("Stopped by user request.");
+          return cachedList;
+        }
+
+        const res = await this.authFetch(`https://api.mangadex.org/user/follows/manga?limit=${limit}&offset=${offset}`, token);
+        if (!res.ok) break;
+        const json = await res.json();
+        totalFollows = json.total || 0;
+        allManga = allManga.concat(json.data || []);
+        offset += limit;
+
+        onProgress(`Follows loaded: ${allManga.length}/${totalFollows} manga...`);
+        await this.delay(180);
+      } while (offset < totalFollows);
+    } catch (followErr) {
+      console.warn("Could not load /user/follows/manga:", followErr);
+    }
+
+    // 2. Fetch remaining manga from Library reading statuses (Reading, Completed, On-Hold, etc.)
+    const loadedIds = new Set(allManga.map(m => m.id));
+    const statusIds = Object.keys(statusMap);
+    const missingIds = statusIds.filter(id => !loadedIds.has(id));
+
+    if (missingIds.length > 0) {
+      const totalExpected = allManga.length + missingIds.length;
+      onProgress(`Loaded ${allManga.length} follows. Fetching ${missingIds.length} more titles from Library statuses...`);
+
+      for (let i = 0; i < missingIds.length; i += 100) {
+        if (this.stopRequested) {
+          onProgress("Stopped by user request.");
+          return cachedList;
+        }
+
+        const chunk = missingIds.slice(i, i + 100);
+        const idsQuery = chunk.map(id => `ids[]=${encodeURIComponent(id)}`).join("&");
+        try {
+          const res = await this.authFetch(`https://api.mangadex.org/manga?limit=100&${idsQuery}`, token);
+          if (res.ok) {
+            const json = await res.json();
+            if (Array.isArray(json.data)) {
+              allManga = allManga.concat(json.data);
+            }
+          }
+        } catch (batchErr) {
+          console.warn("Batch fetch error:", batchErr);
+        }
+
+        onProgress(`Catalog loaded: ${allManga.length}/${totalExpected} manga...`);
+        await this.delay(180);
       }
-
-      const res = await this.authFetch(`https://api.mangadex.org/user/follows/manga?limit=${limit}&offset=${offset}`, token);
-      if (!res.ok) {
-        throw new Error(`Failed to load catalog: HTTP ${res.status}`);
-      }
-      const json = await res.json();
-      total = json.total || 0;
-      allManga = allManga.concat(json.data || []);
-      offset += limit;
-
-      onProgress(`Catalog loaded: ${allManga.length}/${total} manga...`);
-      await this.delay(200);
-    } while (offset < total);
+    }
 
     if (allManga.length === 0) {
-      onProgress("No manga found in bookmarks.");
+      onProgress("No manga found in bookmarks or library.");
       return [];
     }
 
@@ -238,7 +323,7 @@ const MangaDexAdapter = {
         };
       });
 
-      await browser.storage.local.set({ mangaList: result });
+      await browser.storage.local.set({ [storageKey]: result, mangaList: result });
       return result;
     }
 
@@ -251,7 +336,7 @@ const MangaDexAdapter = {
     for (let i = 0; i < allManga.length; i++) {
       if (this.stopRequested) {
         onProgress(`Stopped! Currently saved ${result.length}/${allManga.length} manga.`);
-        await browser.storage.local.set({ mangaList: result, isScraping: false });
+        await browser.storage.local.set({ [storageKey]: result, mangaList: result, isScraping: false });
         return result;
       }
 
@@ -345,15 +430,178 @@ const MangaDexAdapter = {
       newItemsCount++;
 
       if (newItemsCount % 15 === 0 || i === allManga.length - 1) {
-        await browser.storage.local.set({ mangaList: result });
+        await browser.storage.local.set({ [storageKey]: result, mangaList: result });
       }
 
       onProgress(`Processing (${i + 1}/${allManga.length}): ${titleEn || titleJp}`);
       await this.delay(200);
     }
 
-    await browser.storage.local.set({ mangaList: result });
+    await browser.storage.local.set({ [storageKey]: result, mangaList: result });
     return result;
+  },
+
+  async syncToAccount(mangaList, onProgress, startIndex = 0) {
+    this.stopRequested = false;
+    let token = await this.getAccessToken();
+    if (!token) {
+      throw new Error("No active MangaDex session found. Please log in on MangaDex first.");
+    }
+
+    onProgress("Fetching current MangaDex library & follows...");
+    const statusMap = {};
+    try {
+      const statusRes = await this.authFetch("https://api.mangadex.org/manga/status", token);
+      if (statusRes.ok) {
+        const json = await statusRes.json();
+        Object.assign(statusMap, json.statuses || {});
+      } else {
+        throw new Error(`Failed to read current library: HTTP ${statusRes.status}`);
+      }
+    } catch (e) {
+      throw new Error("Could not access MangaDex library: " + e.message);
+    }
+
+    const totalInAccount = Object.keys(statusMap).length;
+    onProgress(`Account has ${totalInAccount} manga. Comparing with ${mangaList.length} items (Starting from #${startIndex + 1})...`);
+
+    let addedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+    for (let i = startIndex; i < mangaList.length; i++) {
+      if (this.stopRequested) {
+        onProgress(`Stopped! Added ${addedCount} manga, skipped ${skippedCount} already in account.`);
+        await browser.storage.local.remove(["activeSyncItems", "activeSyncIndex", "syncIncognito"]);
+        return `Sync stopped by user. Added ${addedCount} manga.`;
+      }
+
+      if (i % 5 === 0) {
+        await browser.storage.local.set({ activeSyncIndex: i });
+      }
+
+      const item = mangaList[i];
+      const title = item.titleEn || item.titleJp || `Manga #${i + 1}`;
+
+      // 1. Resolve UUID
+      let mangaId = "";
+      if (item.id && uuidRegex.test(item.id)) {
+        mangaId = item.id;
+      } else if (item.url) {
+        const match = item.url.match(/\/title\/([0-9a-fA-F-]{36})/);
+        if (match) mangaId = match[1];
+      }
+
+      // If no UUID yet, try searching MangaDex by title
+      if (!mangaId && (item.titleEn || item.titleJp)) {
+        const query = item.titleEn || item.titleJp;
+        try {
+          const searchRes = await this.fetchWithTimeout(`https://api.mangadex.org/manga?limit=1&title=${encodeURIComponent(query)}`, {}, 4000);
+          if (searchRes.ok) {
+            const searchJson = await searchRes.json();
+            if (searchJson.data && searchJson.data[0] && searchJson.data[0].id) {
+              mangaId = searchJson.data[0].id;
+            }
+          }
+        } catch (searchErr) {}
+        await this.delay(150);
+      }
+
+      if (!mangaId) {
+        failedCount++;
+        onProgress(`[Skipped - Cannot resolve ID] (${i + 1}/${mangaList.length}): ${title}`);
+        continue;
+      }
+
+      // 2. Check if already followed / in library -> SKIP!
+      if (statusMap[mangaId]) {
+        skippedCount++;
+        if (skippedCount % 5 === 0 || i === mangaList.length - 1) {
+          onProgress(`[Skipped - Already in Library] (${i + 1}/${mangaList.length}): ${title}`);
+        }
+        continue;
+      }
+
+      // 3. Add to MangaDex library with Watchdog Timeout & Auto-Recovery
+      const targetStatus = item.status || "reading";
+      onProgress(`[Adding ${addedCount + 1}] (${i + 1}/${mangaList.length}): ${title} -> ${targetStatus}`);
+
+      let itemSuccess = false;
+      let attempts = 0;
+      const maxAttempts = 3;
+
+      while (!itemSuccess && attempts < maxAttempts && !this.stopRequested) {
+        attempts++;
+
+        try {
+          // Hard watchdog timeout: 7000ms max per attempt to prevent infinite hangs
+          const singleAttempt = async () => {
+            // Periodic token renewal
+            if (i > 0 && i % 25 === 0) {
+              const freshToken = await this.getAccessToken();
+              if (freshToken) token = freshToken;
+            }
+
+            const statusRes = await this.authFetch(`https://api.mangadex.org/manga/${mangaId}/status`, token, {
+              method: "POST",
+              body: JSON.stringify({ status: targetStatus })
+            });
+
+            // Handle 429 Rate Limit
+            if (statusRes.status === 429) {
+              const retryAfter = parseInt(statusRes.headers?.get("Retry-After") || "5", 10);
+              const waitMs = Math.min(Math.max(retryAfter, 4), 30) * 1000;
+              onProgress(`[Rate Limit 429] Auto-waiting ${waitMs / 1000}s to resume...`);
+              await this.delay(waitMs);
+              throw new Error("HTTP 429 Rate Limited");
+            }
+
+            // Handle 401 Session Expiry
+            if (statusRes.status === 401 || statusRes.status === 403) {
+              onProgress(`[Session Refresh] Renewing access token...`);
+              const freshToken = await this.getAccessToken();
+              if (freshToken) token = freshToken;
+              throw new Error("HTTP 401 Expired Token");
+            }
+
+            // Drain response body to prevent socket connection pool leaks
+            await statusRes.text().catch(() => "");
+
+            statusMap[mangaId] = targetStatus;
+            addedCount++;
+            itemSuccess = true;
+          };
+
+          // Race against 7-second hard watchdog
+          await Promise.race([
+            singleAttempt(),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("Timeout (network stalled)")), 7000)
+            )
+          ]);
+
+        } catch (attemptErr) {
+          if (this.stopRequested) break;
+
+          if (attempts < maxAttempts) {
+            onProgress(`[Auto-Retrying ${attempts}/${maxAttempts}] (${i + 1}/${mangaList.length}): ${title} (${attemptErr.message})...`);
+            await this.delay(1200 * attempts);
+          } else {
+            console.warn(`[Auto-Skip] Could not update ${title} after ${maxAttempts} attempts:`, attemptErr);
+            failedCount++;
+            onProgress(`[Auto-Skipped] (${i + 1}/${mangaList.length}): ${title}`);
+          }
+        }
+      }
+
+      await this.delay(350);
+    }
+
+    await browser.storage.local.remove(["activeSyncItems", "activeSyncIndex", "syncIncognito"]);
+    const summary = `Done! Added ${addedCount} new manga to your MangaDex account (${skippedCount} already followed skipped${failedCount > 0 ? `, ${failedCount} unresolved` : ""}).`;
+    onProgress(summary);
+    return summary;
   }
 };
 

@@ -27,6 +27,19 @@
     </button>
   </div>
 
+  <!-- Active Web Session Badge -->
+  <div class="session-badge anim-1" id="sessionBadge">
+    <div class="session-info">
+      <span class="session-dot dot-gray" id="sessionDot"></span>
+      <span class="session-text" id="sessionText">Web session: Checking...</span>
+    </div>
+  </div>
+
+  <div id="accountMismatchWarning" class="session-warning anim-2" style="display: none;">
+    ⚠️ Web tab is logged in as <strong id="mismatchWebUser">...</strong>.
+    <a href="#" id="btnSwitchToWebAccount" style="color: #ffaa40; text-decoration: underline; margin-left: 4px; font-weight: 600; cursor: pointer;">Switch to this account</a>
+  </div>
+
   <!-- URL -->
   <div class="field anim-2">
     <label for="siteUrl">Website / Bookmark URL</label>
@@ -100,7 +113,26 @@
   </div>
 
   <!-- 2x2 Export Grid -->
-  <div class="section-label anim-4">Export Data:</div>
+  <div class="data-header anim-4">
+    <span class="section-label">Data Transfer:</span>
+    <div class="data-actions">
+      <button id="btnSyncAccount" class="link-action btn-sync-header" title="Sync saved manga to MangaDex account" style="display: none;">
+        <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span>Sync to MangaDex</span>
+      </button>
+      <button id="btnImport" class="link-action btn-import" title="Import list from JSON, CSV, MD, or TXT">
+        <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Import File</span>
+      </button>
+      <input type="file" id="fileImportInput" accept=".json,.csv,.txt,.md" style="display: none;">
+    </div>
+  </div>
   <div class="export-grid anim-4">
     <button id="btnExportTxt" class="btn-export">
       <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8" fill="none" stroke="currentColor" stroke-width="2"></polyline><line x1="16" y1="13" x2="8" y2="13" stroke="currentColor" stroke-width="2"></line><line x1="16" y1="17" x2="8" y2="17" stroke="currentColor" stroke-width="2"></line></svg>
@@ -130,6 +162,30 @@
   <div class="status-box anim-5">
     <span class="status-dot"></span>
     <div id="status">Ready...</div>
+  </div>
+
+  <!-- Import Confirmation Modal -->
+  <div id="importModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Import Manga List</span>
+        </div>
+      </div>
+      <p id="importModalDesc" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button id="btnImportSyncAccount" class="btn-modal btn-modal-sync">🚀 Add to MangaDex Account</button>
+        <div class="modal-hint">Automatically adds new manga to your account, skipping ones already followed.</div>
+        <button id="btnImportMerge" class="btn-modal btn-modal-primary">Save to Extension Cache Only</button>
+        <button id="btnImportReplace" class="btn-modal btn-modal-danger">Replace Cache</button>
+        <button id="btnImportCancel" class="btn-modal btn-modal-secondary">Cancel</button>
+      </div>
+    </div>
   </div>
 
   <script src="popup.js"></script>

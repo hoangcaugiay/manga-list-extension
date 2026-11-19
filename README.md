@@ -14,6 +14,14 @@ Built with **vanilla JavaScript and CSS**, requiring **no build tools**, **no np
 - **🔄 Robust Token Handling & Rate Limiting**:
   - Automatically recovers and refreshes 15-minute MangaDex OIDC access tokens via refresh token rotation.
   - Built-in request timeouts and exponential backoff to respect MangaDex API limits.
+- **📥 Smart Multi-Format Import**:
+  - Restore or transfer manga libraries by importing `.json`, `.csv`, `.md`, or `.txt` files.
+  - Automatically identifies file formats, headers, and metadata.
+  - Safe import dialog offering **Merge** (smart deduplication and updating) or **Replace All**.
+- **🚀 2-Way Sync to MangaDex Account**:
+  - 1-click **Add to MangaDex Account Follows**: automatically adds imported manga into your current MangaDex reading list.
+  - **Intelligent Skip**: automatically checks your account and skips all manga you are already following.
+  - Preserves specific reading statuses (*Reading*, *Completed*, *On-Hold*, *Plan to Read*, etc.).
 - **📦 4 Export Formats**:
   - **TXT (`.txt`)**: Cleanly grouped by reading status (*Reading*, *Completed*, *On-Hold*, *Plan to Read*, *Dropped*, *Re-reading*) with Japanese & English titles, chapter counts, and database links.
   - **Markdown (`.md`)**: Beautifully formatted with headers, lists, and clickable markdown hyperlinks.
@@ -27,28 +35,48 @@ Built with **vanilla JavaScript and CSS**, requiring **no build tools**, **no np
 
 ---
 
-## 🚀 Installation (Firefox)
+## 🚀 Installation
 
-Since this is an unpackaged extension, you can install it in Firefox in seconds:
+You can install this extension as an unpackaged add-on in seconds on both **Google Chrome** (and Chromium-based browsers like Edge, Brave, Cốc Cốc) and **Mozilla Firefox**.
 
-1. **Download / Clone** this repository:
-   ```bash
-   git clone https://github.com/hoangcaugiay/manga-list-extension.git
+### 1. Download / Clone
+```bash
+git clone https://github.com/hoangcaugiay/manga-list-extension.git
+```
+*(Or download the repository ZIP file and extract it).*
+
+---
+
+### 🌐 Google Chrome / Chromium (Brave, Edge, Cốc Cốc)
+
+1. Open Google Chrome and navigate to:
+   ```text
+   chrome://extensions/
    ```
-2. Open Firefox and navigate to:
+   *(For Brave: `brave://extensions/`, Edge: `edge://extensions/`, Cốc Cốc: `coccoc://extensions/`)*
+2. Turn ON **"Developer mode"** (Chế độ dành cho nhà phát triển) using the toggle switch in the top-right corner.
+3. Click the **"Load unpacked"** (Tải tiện ích đã giải nén) button in the top-left corner.
+4. Select the `manga-list-extension` root folder (the folder containing `manifest.json`).
+5. Click the **Extensions** (puzzle piece 🧩) icon in the Chrome toolbar and **Pin** 📌 the **Manga Library Scraper** extension for easy access!
+
+---
+
+### 🦊 Mozilla Firefox
+
+1. Open Firefox and navigate to:
    ```text
    about:debugging#/runtime/this-firefox
    ```
-3. Click **"Load Temporary Add-on..."** (Tải tiện ích tạm thời).
-4. Select the `manifest.json` file inside the downloaded `manga-list-extension` directory.
-5. The extension icon (`M`) will now appear in your Firefox toolbar!
+2. Click **"Load Temporary Add-on..."** (Tải tiện ích tạm thời).
+3. Select the `manifest.json` file inside the `manga-list-extension` directory.
+4. The extension icon will now appear in your Firefox toolbar!
 
 ---
 
 ## 📖 How to Use
 
 1. **Log in to MangaDex**:
-   - Open [MangaDex](https://mangadex.org/) in a Firefox tab and ensure you are logged into your account.
+   - Open [MangaDex](https://mangadex.org/) in your browser tab (Chrome / Firefox / Brave / Edge) and ensure you are logged into your account.
 2. **Open Extension Popup**:
    - Click the **Manga Library Scraper** icon in your toolbar.
 3. **Choose Scraping Mode**:
