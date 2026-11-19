@@ -1,4 +1,4 @@
-// content.js - Adapter Orchestration & Extension Messaging
+// code/content.js - Adapter Orchestration & Extension Messaging
 if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") {
   globalThis.browser = globalThis.chrome;
 }

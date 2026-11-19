@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <title>Manga Library Scraper</title>
-  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="../style/popup.css">
 </head>
 <body class="dark">
   <!-- Header -->
   <div class="header anim-1">
     <div class="header-title">
-      <img src="icons/icon-48.png" class="header-logo" alt="Logo">
+      <img src="../icons/icon-48.png" class="header-logo" alt="Logo">
       <span>Manga Library Scraper</span>
     </div>
     <button id="btnThemeToggle" class="theme-toggle-btn" title="Toggle Light / Dark theme">
@@ -152,6 +152,19 @@
     </button>
   </div>
 
+  <!-- Visual Library Button -->
+  <div class="library-btn-wrap anim-4">
+    <button id="btnOpenLibrary" class="btn-open-library" title="Open visual manga library in a full browser tab">
+      <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        <line x1="9" y1="7" x2="15" y2="7"></line>
+        <line x1="9" y1="11" x2="13" y2="11"></line>
+      </svg>
+      <span>Browse Library</span>
+    </button>
+  </div>
+
   <!-- Footer Info -->
   <div class="footer-bar anim-5">
     <span id="savedCount">Saved: 0 manga</span>
@@ -188,6 +201,6 @@
     </div>
   </div>
 
-  <script src="popup.js"></script>
+  <script src="../code/popup.js"></script>
 </body>
 </html>

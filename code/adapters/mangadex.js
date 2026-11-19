@@ -1,4 +1,4 @@
-// adapters/mangadex.js - MangaDex Scraper Adapter (Fast Mode & Markdown/TXT Support)
+// code/adapters/mangadex.js - MangaDex Scraper Adapter (Fast Mode & Markdown/TXT Support)
 if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") {
   globalThis.browser = globalThis.chrome;
 }

@@ -1,3 +1,4 @@
+/* style/popup.css - Popup styling & responsive design */
 :root {
   --bg-gradient: radial-gradient(circle at 10% 10%, #1a1c22 0%, #0d0e12 90%);
   --surface: #17181e;
@@ -753,6 +754,50 @@ button:disabled:active {
   color: var(--text-muted);
   background: var(--btn-glass);
   box-shadow: none !important;
+}
+
+/* Visual Library Button */
+.library-btn-wrap {
+  margin-top: 7px;
+}
+
+.btn-open-library {
+  width: 100%;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(255, 103, 31, 0.12) 0%, rgba(255, 51, 102, 0.12) 100%);
+  border: 1px solid rgba(255, 103, 31, 0.35);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-open-library svg {
+  stroke: var(--accent);
+  transition: transform 0.2s ease;
+}
+
+.btn-open-library:hover {
+  background: var(--accent-grad);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(255, 103, 31, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-open-library:hover svg {
+  stroke: #ffffff;
+  transform: scale(1.1);
+}
+
+.btn-open-library:active {
+  transform: translateY(0);
 }
 
 /* Footer info */

@@ -8,6 +8,15 @@ Built with **vanilla JavaScript and CSS**, requiring **no build tools**, **no np
 
 ## ✨ Features
 
+- **📖 Visual Library & Search Engine (`pages/library.html`)**:
+  - **Full-tab visual collection**: Browse your entire manga library in a spacious full-browser tab.
+  - **Live instant search**: Real-time filtering across English titles, Japanese titles, Romaji, and IDs with search keyword highlighting.
+  - **Dashboard KPI Metrics**: Interactive cards tracking reading progress (*All*, *Reading*, *Completed*, *On-Hold*, *Plan to Read*, *Dropped*, *Re-reading*) - click any card to filter instantly.
+  - **Cover Art & Smart Fallback**: Displays high-resolution cover posters or stylish SVG gradient monograms if covers are missing.
+  - **Dual View Modes**: Switch between **Visual Grid View** (rich poster cards with progress bars and status pills) and **Compact Table View** (spreadsheet-like fast scanning).
+  - **Chapter Progress Tracking**: Visual progress bars and badges showing exact chapters read vs total chapters.
+  - **Quick Detail Modal**: Inspect full titles, status, progress, and direct links to MangaDex, MyAnimeList, AniList, and MangaUpdates.
+  - **On-demand Cover Fetcher**: Automatically queries MangaDex public API to fetch missing cover art in polite batches.
 - **⚡ Blazing Fast Scraping**:
   - **Fast Mode**: Backs up **3,300+ manga in ~15 seconds** (extracts Japanese titles, English titles, reading statuses, and external database links).
   - **Detailed Mode**: Extracts chapter progress (*Total Chapters* & *Last Read Chapter*) with aggregate mapping and intelligent incremental caching (resumes instantly without re-fetching already saved manga).
@@ -54,8 +63,8 @@ git clone https://github.com/hoangcaugiay/manga-list-extension.git
    chrome://extensions/
    ```
    *(For Brave: `brave://extensions/`, Edge: `edge://extensions/`, Cốc Cốc: `coccoc://extensions/`)*
-2. Turn ON **"Developer mode"** (Chế độ dành cho nhà phát triển) using the toggle switch in the top-right corner.
-3. Click the **"Load unpacked"** (Tải tiện ích đã giải nén) button in the top-left corner.
+2. Turn ON **"Developer mode"** using the toggle switch in the top-right corner.
+3. Click the **"Load unpacked"** button in the top-left corner.
 4. Select the `manga-list-extension` root folder (the folder containing `manifest.json`).
 5. Click the **Extensions** (puzzle piece 🧩) icon in the Chrome toolbar and **Pin** 📌 the **Manga Library Scraper** extension for easy access!
 
@@ -67,7 +76,7 @@ git clone https://github.com/hoangcaugiay/manga-list-extension.git
    ```text
    about:debugging#/runtime/this-firefox
    ```
-2. Click **"Load Temporary Add-on..."** (Tải tiện ích tạm thời).
+2. Click **"Load Temporary Add-on..."**.
 3. Select the `manifest.json` file inside the `manga-list-extension` directory.
 4. The extension icon will now appear in your Firefox toolbar!
 
@@ -106,15 +115,21 @@ git clone https://github.com/hoangcaugiay/manga-list-extension.git
 
 ```text
 manga-list-extension/
-├── manifest.json         # Firefox Manifest V3 configuration
-├── popup.html            # Extension popup UI structure
-├── popup.css             # Glassmorphism dark/light theme styles
-├── popup.js              # Popup controller, UI state & exporters
-├── content.js            # Content script orchestrating scraping tasks
-├── adapters/
-│   └── mangadex.js       # MangaDex API adapter (tokens, follows, aggregate)
-├── icons/                # Extension icons (16px, 48px, 128px, SVG)
-└── README.md
+├── manifest.json         # Manifest V3 configuration (Chrome & Firefox)
+├── README.md             # Documentation & setup guide
+├── pages/                # Extension HTML views
+│   ├── popup.html        # Extension popup UI
+│   └── library.html      # Visual manga library & search web application
+├── style/                # Stylesheets (CSS)
+│   ├── popup.css         # Popup glassmorphism styling & animations
+│   └── library.css       # Visual library layout, cards, table & themes
+├── code/                 # JavaScript logic & controllers
+│   ├── popup.js          # Popup controller, scraping triggers & exporters
+│   ├── library.js        # Library filtering, instant search, modals & cover fetcher
+│   ├── content.js        # Content script orchestrating scraping tasks
+│   └── adapters/
+│       └── mangadex.js   # MangaDex API adapter (tokens, follows, aggregate, covers)
+└── icons/                # Extension icons (16px, 48px, 128px, SVG)
 ```
 
 ---

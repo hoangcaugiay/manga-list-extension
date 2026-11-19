@@ -1,4 +1,4 @@
-// popup.js - UI Manager, Multi-Account, Dark Theme & Exporters
+// code/popup.js - UI Manager, Multi-Account, Dark Theme & Exporters
 if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") {
   globalThis.browser = globalThis.chrome;
 }
@@ -27,6 +27,7 @@ const btnExportMd = document.getElementById("btnExportMd");
 const btnExportCsv = document.getElementById("btnExportCsv");
 const btnExportJson = document.getElementById("btnExportJson");
 const btnClear = document.getElementById("btnClear");
+const btnOpenLibrary = document.getElementById("btnOpenLibrary");
 const savedCountSpan = document.getElementById("savedCount");
 const statusDiv = document.getElementById("status");
 const btnStartText = document.getElementById("btnStartText");
@@ -598,6 +599,12 @@ btnClear.addEventListener("click", async () => {
     setStatus(`Cache cleared for ${displayName}. Other accounts remain untouched.`);
     updateUIState();
   }
+});
+
+// Open Visual Library Tab
+btnOpenLibrary?.addEventListener("click", () => {
+  const url = browser.runtime.getURL("pages/library.html");
+  browser.tabs.create({ url });
 });
 
 // 5. Build Grouped Text
