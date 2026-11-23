@@ -250,12 +250,98 @@
 
     <!-- Results Status Bar -->
     <div class="results-bar">
-      <span class="results-count" id="resultsCount">Showing 0 of 0 manga</span>
+      <span class="results-count" id="resultsCount">Loading library...</span>
       <div class="active-filter-tags" id="activeFilterTags"></div>
     </div>
 
     <!-- Manga Grid View -->
-    <section class="manga-grid" id="mangaGrid"></section>
+    <section class="manga-grid" id="mangaGrid">
+      <!-- Initial Skeleton Loaders -->
+      <div class="manga-card skeleton-card" aria-hidden="true">
+        <div class="card-cover-wrap">
+          <div class="skeleton-shimmer skeleton-cover"></div>
+          <div class="skeleton-shimmer skeleton-status-pill"></div>
+          <div class="skeleton-shimmer skeleton-read-badge"></div>
+          <div class="card-progress-bar-wrap"><div class="skeleton-shimmer" style="height: 100%; width: 55%;"></div></div>
+        </div>
+        <div class="card-body">
+          <div class="skeleton-shimmer skeleton-line skeleton-title"></div>
+          <div class="skeleton-shimmer skeleton-line skeleton-subtitle"></div>
+          <div class="skeleton-tags"><div class="skeleton-shimmer skeleton-tag"></div><div class="skeleton-shimmer skeleton-tag" style="width: 42px;"></div></div>
+          <div class="skeleton-chips"><div class="skeleton-shimmer skeleton-chip"></div><div class="skeleton-shimmer skeleton-chip"></div></div>
+        </div>
+      </div>
+      <div class="manga-card skeleton-card" aria-hidden="true">
+        <div class="card-cover-wrap">
+          <div class="skeleton-shimmer skeleton-cover"></div>
+          <div class="skeleton-shimmer skeleton-status-pill"></div>
+          <div class="skeleton-shimmer skeleton-read-badge"></div>
+          <div class="card-progress-bar-wrap"><div class="skeleton-shimmer" style="height: 100%; width: 30%;"></div></div>
+        </div>
+        <div class="card-body">
+          <div class="skeleton-shimmer skeleton-line skeleton-title"></div>
+          <div class="skeleton-shimmer skeleton-line skeleton-subtitle"></div>
+          <div class="skeleton-tags"><div class="skeleton-shimmer skeleton-tag"></div><div class="skeleton-shimmer skeleton-tag" style="width: 42px;"></div></div>
+          <div class="skeleton-chips"><div class="skeleton-shimmer skeleton-chip"></div><div class="skeleton-shimmer skeleton-chip"></div></div>
+        </div>
+      </div>
+      <div class="manga-card skeleton-card" aria-hidden="true">
+        <div class="card-cover-wrap">
+          <div class="skeleton-shimmer skeleton-cover"></div>
+          <div class="skeleton-shimmer skeleton-status-pill"></div>
+          <div class="skeleton-shimmer skeleton-read-badge"></div>
+          <div class="card-progress-bar-wrap"><div class="skeleton-shimmer" style="height: 100%; width: 75%;"></div></div>
+        </div>
+        <div class="card-body">
+          <div class="skeleton-shimmer skeleton-line skeleton-title"></div>
+          <div class="skeleton-shimmer skeleton-line skeleton-subtitle"></div>
+          <div class="skeleton-tags"><div class="skeleton-shimmer skeleton-tag"></div><div class="skeleton-shimmer skeleton-tag" style="width: 42px;"></div></div>
+          <div class="skeleton-chips"><div class="skeleton-shimmer skeleton-chip"></div><div class="skeleton-shimmer skeleton-chip"></div></div>
+        </div>
+      </div>
+      <div class="manga-card skeleton-card" aria-hidden="true">
+        <div class="card-cover-wrap">
+          <div class="skeleton-shimmer skeleton-cover"></div>
+          <div class="skeleton-shimmer skeleton-status-pill"></div>
+          <div class="skeleton-shimmer skeleton-read-badge"></div>
+          <div class="card-progress-bar-wrap"><div class="skeleton-shimmer" style="height: 100%; width: 20%;"></div></div>
+        </div>
+        <div class="card-body">
+          <div class="skeleton-shimmer skeleton-line skeleton-title"></div>
+          <div class="skeleton-shimmer skeleton-line skeleton-subtitle"></div>
+          <div class="skeleton-tags"><div class="skeleton-shimmer skeleton-tag"></div><div class="skeleton-shimmer skeleton-tag" style="width: 42px;"></div></div>
+          <div class="skeleton-chips"><div class="skeleton-shimmer skeleton-chip"></div><div class="skeleton-shimmer skeleton-chip"></div></div>
+        </div>
+      </div>
+      <div class="manga-card skeleton-card" aria-hidden="true">
+        <div class="card-cover-wrap">
+          <div class="skeleton-shimmer skeleton-cover"></div>
+          <div class="skeleton-shimmer skeleton-status-pill"></div>
+          <div class="skeleton-shimmer skeleton-read-badge"></div>
+          <div class="card-progress-bar-wrap"><div class="skeleton-shimmer" style="height: 100%; width: 90%;"></div></div>
+        </div>
+        <div class="card-body">
+          <div class="skeleton-shimmer skeleton-line skeleton-title"></div>
+          <div class="skeleton-shimmer skeleton-line skeleton-subtitle"></div>
+          <div class="skeleton-tags"><div class="skeleton-shimmer skeleton-tag"></div><div class="skeleton-shimmer skeleton-tag" style="width: 42px;"></div></div>
+          <div class="skeleton-chips"><div class="skeleton-shimmer skeleton-chip"></div><div class="skeleton-shimmer skeleton-chip"></div></div>
+        </div>
+      </div>
+      <div class="manga-card skeleton-card" aria-hidden="true">
+        <div class="card-cover-wrap">
+          <div class="skeleton-shimmer skeleton-cover"></div>
+          <div class="skeleton-shimmer skeleton-status-pill"></div>
+          <div class="skeleton-shimmer skeleton-read-badge"></div>
+          <div class="card-progress-bar-wrap"><div class="skeleton-shimmer" style="height: 100%; width: 60%;"></div></div>
+        </div>
+        <div class="card-body">
+          <div class="skeleton-shimmer skeleton-line skeleton-title"></div>
+          <div class="skeleton-shimmer skeleton-line skeleton-subtitle"></div>
+          <div class="skeleton-tags"><div class="skeleton-shimmer skeleton-tag"></div><div class="skeleton-shimmer skeleton-tag" style="width: 42px;"></div></div>
+          <div class="skeleton-chips"><div class="skeleton-shimmer skeleton-chip"></div><div class="skeleton-shimmer skeleton-chip"></div></div>
+        </div>
+      </div>
+    </section>
 
     <!-- Manga Table / List View -->
     <section class="manga-table-wrap" id="mangaTableWrap" style="display: none;">
@@ -263,11 +349,11 @@
         <thead>
           <tr>
             <th class="th-cover">Cover</th>
-            <th class="th-title">Title (English / Japanese)</th>
+            <th class="th-title">Title</th>
             <th class="th-status">Status</th>
-            <th class="th-progress">Reading Progress</th>
+            <th class="th-progress">Progress</th>
             <th class="th-links">Links</th>
-            <th class="th-actions">Actions</th>
+            <th class="th-actions">Action</th>
           </tr>
         </thead>
         <tbody id="mangaTableBody"></tbody>

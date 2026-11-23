@@ -185,6 +185,8 @@ const MangaDexAdapter = {
     if (linksObj.mal) urls.push(`https://myanimelist.net/manga/${linksObj.mal}`);
     if (linksObj.al) urls.push(`https://anilist.co/manga/${linksObj.al}`);
     if (linksObj.mu) urls.push(`https://mangaupdates.com/series/${linksObj.mu}`);
+    if (linksObj.ap) urls.push(`https://www.anime-planet.com/manga/${linksObj.ap}`);
+    if (linksObj.kt) urls.push(`https://kitsu.app/manga/${linksObj.kt}`);
     return urls;
   },
 

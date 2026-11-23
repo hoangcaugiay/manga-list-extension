@@ -200,10 +200,80 @@ function showToast(msg, type = "info") {
   }, 2800);
 }
 
-// 1. Initialization
+// 1. Initialization & Skeleton Loader
+function showLibrarySkeleton(count = 16) {
+  if (emptyState) emptyState.style.display = "none";
+  if (resultsCount) resultsCount.textContent = "Loading library...";
+
+  if (currentFilter.viewMode === "grid") {
+    mangaTableWrap.style.display = "none";
+    mangaGrid.style.display = "grid";
+    let html = "";
+    for (let i = 0; i < count; i++) {
+      html += `
+        <div class="manga-card skeleton-card" aria-hidden="true">
+          <div class="card-cover-wrap">
+            <div class="skeleton-shimmer skeleton-cover"></div>
+            <div class="skeleton-shimmer skeleton-status-pill"></div>
+            <div class="skeleton-shimmer skeleton-read-badge"></div>
+            <div class="card-progress-bar-wrap">
+              <div class="skeleton-shimmer" style="height: 100%; width: ${30 + (i * 17) % 65}%;"></div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="skeleton-shimmer skeleton-line skeleton-title"></div>
+            <div class="skeleton-shimmer skeleton-line skeleton-subtitle"></div>
+            <div class="skeleton-tags">
+              <div class="skeleton-shimmer skeleton-tag"></div>
+              <div class="skeleton-shimmer skeleton-tag" style="width: 42px;"></div>
+            </div>
+            <div class="skeleton-chips">
+              <div class="skeleton-shimmer skeleton-chip"></div>
+              <div class="skeleton-shimmer skeleton-chip"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    mangaGrid.innerHTML = html;
+  } else {
+    mangaGrid.style.display = "none";
+    mangaTableWrap.style.display = "block";
+    let rows = "";
+    for (let i = 0; i < 10; i++) {
+      rows += `
+        <tr class="skeleton-row" aria-hidden="true">
+          <td class="td-cover"><div class="skeleton-shimmer skeleton-table-thumb"></div></td>
+          <td class="td-title">
+            <div class="skeleton-shimmer skeleton-table-line" style="width: ${55 + (i * 11) % 40}%;"></div>
+            <div class="skeleton-shimmer skeleton-table-line" style="width: 35%; height: 10px;"></div>
+          </td>
+          <td class="td-status"><div class="skeleton-shimmer skeleton-table-line" style="width: 75px; height: 18px; border-radius: 4px;"></div></td>
+          <td class="td-progress">
+            <div class="skeleton-shimmer skeleton-table-line" style="width: 100%; height: 12px;"></div>
+            <div class="skeleton-shimmer skeleton-table-bar" style="width: 100%;"></div>
+          </td>
+          <td class="td-links">
+            <div style="display: flex; gap: 4px;">
+              <div class="skeleton-shimmer skeleton-chip"></div>
+              <div class="skeleton-shimmer skeleton-chip"></div>
+            </div>
+          </td>
+          <td class="td-actions">
+            <div class="skeleton-shimmer skeleton-table-line" style="width: 58px; height: 26px; border-radius: 4px; margin-left: auto;"></div>
+          </td>
+        </tr>
+      `;
+    }
+    mangaTableBody.innerHTML = rows;
+  }
+}
+
 async function init() {
   const { theme } = await browser.storage.local.get("theme");
   applyTheme(theme || "dark");
+
+  showLibrarySkeleton();
 
   const res = await browser.storage.local.get(["savedAccounts", "savedUsername"]);
   accounts = res.savedAccounts || [];
@@ -256,6 +326,7 @@ function renderAccountOptions(selectedUser = "") {
 }
 
 async function loadCurrentAccountLibrary() {
+  showLibrarySkeleton();
   allManga = await getAccountMangaList(currentAccountKey);
   headerCountBadge.textContent = `${allManga.length} titles`;
 
@@ -656,6 +727,7 @@ function renderTableRows(items) {
 
   items.forEach(item => {
     const tr = document.createElement("tr");
+    tr.className = "manga-table-row";
 
     const s = item.status || "reading";
     const statusCfg = STATUS_CONFIG[s] || STATUS_CONFIG.reading;
@@ -667,49 +739,63 @@ function renderTableRows(items) {
     const coverSrc = item.coverUrl || "../icons/icon-48.png";
     const linkChips = buildLinkChipsHtml(item);
 
-    // Read progress formatting
-    const readText = (item.lastReadChapter && item.lastReadChapter !== "Unread") 
-      ? `<span style="color: var(--status-reading); font-weight: 700;">📖 Read: Ch. ${escapeHtml(item.lastReadChapter)}</span>`
-      : `<span style="color: var(--text-muted);">📖 Unread</span>`;
+    // Read progress formatting without emojis
+    const hasRead = item.lastReadChapter && item.lastReadChapter !== "Unread";
+    const readNumber = hasRead ? `Ch. ${escapeHtml(item.lastReadChapter)}` : "Unread";
+    const totalChapters = (item.totalChapters && item.totalChapters !== "Unknown") ? `Ch. ${escapeHtml(item.totalChapters)}` : "Unknown";
 
     let availText = "";
     if (item.latestChaptersByLanguage && Object.keys(item.latestChaptersByLanguage).length > 0) {
       const parts = [];
-      if (item.latestChaptersByLanguage.en) parts.push(`🇬🇧 EN: ${item.latestChaptersByLanguage.en}`);
-      if (item.latestChaptersByLanguage.vi) parts.push(`🇻🇳 VI: ${item.latestChaptersByLanguage.vi}`);
-      if (item.latestChaptersByLanguage.ja) parts.push(`🇯🇵 JA: ${item.latestChaptersByLanguage.ja}`);
-      availText = `<div style="font-size: 11px; color: var(--accent); margin-top: 2px;">⚡ ${parts.join(" | ")}</div>`;
+      if (item.latestChaptersByLanguage.en) parts.push(`EN ${item.latestChaptersByLanguage.en}`);
+      if (item.latestChaptersByLanguage.vi) parts.push(`VI ${item.latestChaptersByLanguage.vi}`);
+      if (item.latestChaptersByLanguage.ja) parts.push(`JA ${item.latestChaptersByLanguage.ja}`);
+      availText = `<div class="table-avail-text" title="Available chapters">${parts.join(" • ")}</div>`;
     } else {
-      availText = `<div style="font-size: 11px; color: var(--accent); margin-top: 2px;">⚡ Latest: Ch. ${escapeHtml(item.totalChapters || "Unknown")}</div>`;
+      availText = `<div class="table-avail-text" title="Latest available chapter">Latest: ${totalChapters}</div>`;
     }
 
     tr.innerHTML = `
-      <td>
+      <td class="td-cover">
         <img class="table-cover-thumb" src="${escapeHtml(coverSrc)}" alt="Cover" loading="lazy" onerror="this.src='../icons/icon-48.png'">
       </td>
-      <td>
-        <div class="table-title-main">${highlightMatch(titleEn, query)}</div>
-        <div class="table-title-sub">${highlightMatch(titleJp, query)}</div>
+      <td class="td-title">
+        <div class="table-title-main" title="${escapeHtml(titleEn)}">${highlightMatch(titleEn, query)}</div>
+        ${titleJp ? `<div class="table-title-sub" title="${escapeHtml(titleJp)}">${highlightMatch(titleJp, query)}</div>` : ""}
       </td>
-      <td>
-        <span class="card-status-pill ${statusCfg.cls}" style="position: static; display: inline-block;">${statusCfg.label}</span>
+      <td class="td-status">
+        <span class="table-status-pill status-${s}">
+          <span class="table-status-dot"></span>
+          <span>${statusCfg.label}</span>
+        </span>
       </td>
-      <td>
-        <div class="table-progress-text">${readText}</div>
-        ${availText}
-        <div class="table-progress-bar" style="margin-top: 4px;">
-          <div class="table-progress-fill" style="width: ${progressPct}%;"></div>
+      <td class="td-progress">
+        <div class="table-progress-wrap">
+          <div class="table-progress-header">
+            <span class="prog-read ${hasRead ? "has-read" : "is-unread"}">${readNumber}</span>
+            <span class="prog-pct">${progressPct}%</span>
+          </div>
+          <div class="table-progress-bar">
+            <div class="table-progress-fill" style="width: ${progressPct}%;"></div>
+          </div>
+          ${availText}
         </div>
       </td>
-      <td>
-        <div style="display: flex; gap: 4px; flex-wrap: wrap;">${linkChips}</div>
+      <td class="td-links">
+        <div class="table-links-wrap">${linkChips}</div>
       </td>
-      <td class="table-actions">
-        <button class="btn-table-action btn-view-detail" title="View details">Details</button>
+      <td class="td-actions">
+        <button class="btn-table-action btn-view-detail" type="button" title="View details">
+          <span>Details</span>
+          <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
       </td>
     `;
 
-    tr.querySelector(".btn-view-detail").addEventListener("click", () => openDetailModal(item));
+    tr.querySelector(".btn-view-detail").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openDetailModal(item);
+    });
     tr.addEventListener("click", (e) => {
       if (e.target.closest("a") || e.target.closest("button")) return;
       openDetailModal(item);
@@ -731,19 +817,29 @@ function getMonogram(title) {
 function buildLinkChipsHtml(item) {
   const chips = [];
   if (item.url) {
-    chips.push(`<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-md" title="Open on MangaDex">MD</a>`);
+    chips.push(`<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-icon-btn chip-md" title="Open on MangaDex"><img src="../icons/mangadex.svg" width="13" height="13" alt="MangaDex"></a>`);
   }
 
   const links = item.externalLinks || [];
   links.forEach(l => {
     if (l.includes("myanimelist.net")) {
-      chips.push(`<a href="${escapeHtml(l)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-mal" title="MyAnimeList">MAL</a>`);
+      chips.push(`<a href="${escapeHtml(l)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-icon-btn chip-mal" title="MyAnimeList"><img src="../icons/myanimelist.svg" width="13" height="13" alt="MyAnimeList"></a>`);
     } else if (l.includes("anilist.co")) {
-      chips.push(`<a href="${escapeHtml(l)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-al" title="AniList">AL</a>`);
+      chips.push(`<a href="${escapeHtml(l)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-icon-btn chip-al" title="AniList"><img src="../icons/anilist.svg" width="13" height="13" alt="AniList"></a>`);
     } else if (l.includes("mangaupdates.com")) {
-      chips.push(`<a href="${escapeHtml(l)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-mu" title="MangaUpdates">MU</a>`);
+      chips.push(`<a href="${escapeHtml(l)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-icon-btn chip-mu" title="MangaUpdates"><img src="../icons/mangaupdates.svg" width="13" height="13" alt="MangaUpdates"></a>`);
+    } else if (l.includes("anime-planet.com")) {
+      chips.push(`<a href="${escapeHtml(l)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-icon-btn chip-ap" title="Anime-Planet"><img src="../icons/animeplanet.svg" width="13" height="13" alt="Anime-Planet"></a>`);
+    } else if (l.includes("kitsu.app") || l.includes("kitsu.io")) {
+      chips.push(`<a href="${escapeHtml(l)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-icon-btn chip-kt" title="Kitsu"><img src="../icons/kitsu.svg" width="13" height="13" alt="Kitsu"></a>`);
     }
   });
+
+  const queryTitle = item.titleEn || item.titleJp || "";
+  if (queryTitle) {
+    const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(queryTitle + " manga")}`;
+    chips.push(`<a href="${escapeHtml(googleUrl)}" target="_blank" rel="noopener noreferrer" class="chip-link chip-icon-btn chip-gg" title="Search on Google"><img src="../icons/google.svg" width="13" height="13" alt="Google"></a>`);
+  }
 
   return chips.join("");
 }
@@ -931,11 +1027,13 @@ function openDetailModal(item) {
     if (l.includes("myanimelist.net")) addDetailLinkButton("MyAnimeList", l, "chip-mal");
     else if (l.includes("anilist.co")) addDetailLinkButton("AniList", l, "chip-al");
     else if (l.includes("mangaupdates.com")) addDetailLinkButton("MangaUpdates", l, "chip-mu");
-    else addDetailLinkButton("Database Link", l, "chip-md");
+    else if (l.includes("anime-planet.com")) addDetailLinkButton("Anime-Planet", l, "chip-ap");
+    else if (l.includes("kitsu.app") || l.includes("kitsu.io")) addDetailLinkButton("Kitsu", l, "chip-kt");
+    else addDetailLinkButton("Database Link", l, "chip-db");
   });
 
   const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(titleEn + " manga")}`;
-  addDetailLinkButton("Search Google", googleSearchUrl, "chip-link");
+  addDetailLinkButton("Search Google", googleSearchUrl, "chip-gg");
 
   // Copy buttons
   btnCopyId.onclick = () => {
@@ -1030,12 +1128,25 @@ function addDetailLinkButton(label, url, cls) {
   a.href = url;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
-  // Google chip gets a G logo
-  if (cls === "chip-link" && label === "Search Google") {
-    a.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg><span>${escapeHtml(label)}</span> ↗`;
-  } else {
-    a.innerHTML = `<span>${escapeHtml(label)}</span> ↗`;
+
+  let iconFile = "database.svg";
+  if (label === "MangaDex Page" || cls === "chip-md") {
+    iconFile = "mangadex.svg";
+  } else if (label === "MyAnimeList" || cls === "chip-mal") {
+    iconFile = "myanimelist.svg";
+  } else if (label === "AniList" || cls === "chip-al") {
+    iconFile = "anilist.svg";
+  } else if (label === "MangaUpdates" || cls === "chip-mu") {
+    iconFile = "mangaupdates.svg";
+  } else if (label === "Search Google" || cls === "chip-gg") {
+    iconFile = "google.svg";
+  } else if (label === "Anime-Planet" || cls === "chip-ap" || url.includes("anime-planet.com")) {
+    iconFile = "animeplanet.svg";
+  } else if (label === "Kitsu" || cls === "chip-kt" || url.includes("kitsu.app") || url.includes("kitsu.io")) {
+    iconFile = "kitsu.svg";
   }
+
+  a.innerHTML = `<img src="../icons/${iconFile}" width="14" height="14" alt="${escapeHtml(label)}" class="detail-link-icon"><span>${escapeHtml(label)}</span> <span class="chip-arrow">↗</span>`;
   detailLinksGrid.appendChild(a);
 }
 
