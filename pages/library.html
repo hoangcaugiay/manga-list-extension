@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Manga Library - Visual Collection & Search</title>
   <link rel="icon" type="image/png" href="../icons/icon-48.png">
-  <link rel="stylesheet" href="../style/library.css">
+  <link rel="stylesheet" href="../style/library.css?v=4">
 </head>
 <body class="dark">
   <!-- Top Navigation Header -->
@@ -23,10 +23,7 @@
     <div class="nav-account">
       <label for="accountSelect" class="account-label">Account:</label>
       <div class="account-select-wrap">
-        <svg class="account-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-          <circle cx="12" cy="7" r="4"></circle>
-        </svg>
+        <img class="ui-icon ui-icon-14 account-icon" src="../icons/user.svg" alt="">
         <select id="accountSelect" class="account-dropdown">
           <option value="">Default Account</option>
         </select>
@@ -36,59 +33,31 @@
     <!-- Right Controls -->
     <div class="nav-actions">
       <button id="btnSyncChapters" class="btn-nav" title="Sync latest chapters by language & reading progress">
-        <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <polyline points="1 20 1 14 7 14"></polyline>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
+        <img class="ui-icon" src="../icons/refresh-cw.svg" alt="">
         <span>Sync Chapters</span>
       </button>
 
       <button id="btnFetchCovers" class="btn-nav" title="Fetch missing covers from MangaDex">
-        <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-          <circle cx="8.5" cy="8.5" r="1.5"></circle>
-          <polyline points="21 15 16 10 5 21"></polyline>
-        </svg>
+        <img class="ui-icon" src="../icons/image.svg" alt="">
         <span>Fetch Covers</span>
       </button>
 
       <button id="btnOpenImport" class="btn-nav" title="Import list from JSON, CSV, MD, or TXT">
-        <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
+        <img class="ui-icon" src="../icons/download.svg" alt="">
         <span>Import</span>
       </button>
 
       <button id="btnOpenExport" class="btn-nav" title="Export library to TXT, MD, CSV, or JSON">
-        <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="17 8 12 3 7 8"></polyline>
-          <line x1="12" y1="3" x2="12" y2="15"></line>
-        </svg>
+        <img class="ui-icon" src="../icons/upload.svg" alt="">
         <span>Export</span>
       </button>
 
       <button id="btnRefresh" class="btn-nav btn-icon" title="Reload from extension storage">
-        <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-        </svg>
+        <img class="ui-icon ui-icon-16" src="../icons/rotate-cw.svg" alt="">
       </button>
 
       <button id="btnThemeToggle" class="btn-nav btn-icon" title="Toggle Light / Dark theme">
-        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="5"></circle>
-          <line x1="12" y1="1" x2="12" y2="3"></line>
-          <line x1="12" y1="21" x2="12" y2="23"></line>
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-          <line x1="1" y1="12" x2="3" y2="12"></line>
-          <line x1="21" y1="12" x2="23" y2="12"></line>
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-        </svg>
+        <img class="ui-icon ui-icon-16 sun-icon" src="../icons/sun.svg" alt="">
       </button>
     </div>
   </header>
@@ -98,7 +67,7 @@
     <!-- Dashboard Overview / KPI Cards -->
     <section class="dashboard-metrics" id="dashboardMetrics">
       <div class="kpi-card active" data-status="all">
-        <div class="kpi-icon icon-all">📚</div>
+        <div class="kpi-icon icon-all"><img class="ui-icon ui-icon-16" src="../icons/library.svg" alt=""></div>
         <div class="kpi-info">
           <div class="kpi-num" id="kpiAll">0</div>
           <div class="kpi-label">All Manga</div>
@@ -106,7 +75,7 @@
       </div>
 
       <div class="kpi-card" data-status="reading">
-        <div class="kpi-icon icon-reading">📖</div>
+        <div class="kpi-icon icon-reading"><img class="ui-icon ui-icon-16" src="../icons/book-open.svg" alt=""></div>
         <div class="kpi-info">
           <div class="kpi-num" id="kpiReading">0</div>
           <div class="kpi-label">Reading</div>
@@ -114,7 +83,7 @@
       </div>
 
       <div class="kpi-card" data-status="completed">
-        <div class="kpi-icon icon-completed">🏆</div>
+        <div class="kpi-icon icon-completed"><img class="ui-icon ui-icon-16" src="../icons/trophy.svg" alt=""></div>
         <div class="kpi-info">
           <div class="kpi-num" id="kpiCompleted">0</div>
           <div class="kpi-label">Completed</div>
@@ -122,7 +91,7 @@
       </div>
 
       <div class="kpi-card" data-status="on_hold">
-        <div class="kpi-icon icon-onhold">⏸️</div>
+        <div class="kpi-icon icon-onhold"><img class="ui-icon ui-icon-16" src="../icons/circle-pause.svg" alt=""></div>
         <div class="kpi-info">
           <div class="kpi-num" id="kpiOnHold">0</div>
           <div class="kpi-label">On-Hold</div>
@@ -130,7 +99,7 @@
       </div>
 
       <div class="kpi-card" data-status="plan_to_read">
-        <div class="kpi-icon icon-plan">🔖</div>
+        <div class="kpi-icon icon-plan"><img class="ui-icon ui-icon-16" src="../icons/bookmark.svg" alt=""></div>
         <div class="kpi-info">
           <div class="kpi-num" id="kpiPlanToRead">0</div>
           <div class="kpi-label">Plan to Read</div>
@@ -138,7 +107,7 @@
       </div>
 
       <div class="kpi-card" data-status="dropped">
-        <div class="kpi-icon icon-dropped">❌</div>
+        <div class="kpi-icon icon-dropped"><img class="ui-icon ui-icon-16" src="../icons/circle-x.svg" alt=""></div>
         <div class="kpi-info">
           <div class="kpi-num" id="kpiDropped">0</div>
           <div class="kpi-label">Dropped</div>
@@ -146,7 +115,7 @@
       </div>
 
       <div class="kpi-card" data-status="re_reading">
-        <div class="kpi-icon icon-rereading">🔄</div>
+        <div class="kpi-icon icon-rereading"><img class="ui-icon ui-icon-16" src="../icons/repeat.svg" alt=""></div>
         <div class="kpi-info">
           <div class="kpi-num" id="kpiReReading">0</div>
           <div class="kpi-label">Re-reading</div>
@@ -158,12 +127,11 @@
     <section class="toolbar">
       <!-- Search Input -->
       <div class="search-wrap">
-        <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
+        <img class="ui-icon ui-icon-16 search-icon" src="../icons/search.svg" alt="">
         <input type="text" id="searchInput" placeholder="Search by title (English/Japanese/Romaji), ID or URL... ('/' to focus)" autocomplete="off">
-        <button id="btnClearSearch" class="btn-clear-search" title="Clear search" style="display: none;">✕</button>
+        <button id="btnClearSearch" class="btn-clear-search" title="Clear search" style="display: none;">
+          <img class="ui-icon ui-icon-12" src="../icons/x.svg" alt="">
+        </button>
       </div>
 
       <!-- Controls Row -->
@@ -195,6 +163,12 @@
             <select id="sortSelect" title="Sort manga list">
               <option value="title_asc">Title (A → Z)</option>
               <option value="title_desc">Title (Z → A)</option>
+              <option value="title_jp_asc">Japanese Title (A → Z)</option>
+              <option value="updated_desc" selected>Latest Chapter Update (Newest)</option>
+              <option value="updated_asc">Latest Chapter Update (Oldest)</option>
+              <option value="created_desc">Created Date (Newest)</option>
+              <option value="created_asc">Created Date (Oldest)</option>
+              <option value="added_desc">Recently Added (Library)</option>
               <option value="chapters_desc">Total Chapters (High → Low)</option>
               <option value="chapters_asc">Total Chapters (Low → High)</option>
               <option value="read_desc">Progress (Most Read)</option>
@@ -226,22 +200,10 @@
           <!-- View Toggle (Grid / List) -->
           <div class="view-toggle">
             <button id="btnViewGrid" class="view-btn active" title="Grid View (Visual Cards)">
-              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="7" height="7"></rect>
-                <rect x="14" y="3" width="7" height="7"></rect>
-                <rect x="14" y="14" width="7" height="7"></rect>
-                <rect x="3" y="14" width="7" height="7"></rect>
-              </svg>
+              <img class="ui-icon ui-icon-16" src="../icons/layout-grid.svg" alt="">
             </button>
             <button id="btnViewList" class="view-btn" title="Table / List View">
-              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="8" y1="6" x2="21" y2="6"></line>
-                <line x1="8" y1="12" x2="21" y2="12"></line>
-                <line x1="8" y1="18" x2="21" y2="18"></line>
-                <line x1="3" y1="6" x2="3.01" y2="6"></line>
-                <line x1="3" y1="12" x2="3.01" y2="12"></line>
-                <line x1="3" y1="18" x2="3.01" y2="18"></line>
-              </svg>
+              <img class="ui-icon ui-icon-16" src="../icons/list.svg" alt="">
             </button>
           </div>
         </div>
@@ -349,9 +311,10 @@
         <thead>
           <tr>
             <th class="th-cover">Cover</th>
-            <th class="th-title">Title</th>
-            <th class="th-status">Status</th>
-            <th class="th-progress">Progress</th>
+            <th class="th-title th-sortable" data-sort="title" title="Sort by title">Title <span class="sort-indicator"></span></th>
+            <th class="th-status th-sortable" data-sort="status" title="Group by status">Status <span class="sort-indicator"></span></th>
+            <th class="th-progress th-sortable" data-sort="chapters" title="Sort by total chapters">Progress <span class="sort-indicator"></span></th>
+            <th class="th-updated th-sortable" data-sort="updated" title="Sort by latest chapter update">Updated <span class="sort-indicator"></span></th>
             <th class="th-links">Links</th>
             <th class="th-actions">Action</th>
           </tr>
@@ -362,7 +325,7 @@
 
     <!-- Empty State -->
     <div class="empty-state" id="emptyState" style="display: none;">
-      <div class="empty-icon">📖</div>
+      <div class="empty-icon"><img class="ui-icon ui-icon-42" src="../icons/book-open.svg" alt=""></div>
       <h2 class="empty-title" id="emptyTitle">No manga found</h2>
       <p class="empty-desc" id="emptyDesc">Try adjusting your search query, clearing filters, or scrape manga from MangaDex.</p>
       <div class="empty-actions" id="emptyActions">
@@ -380,7 +343,7 @@
   <!-- Detail Modal -->
   <div class="modal-backdrop" id="detailModal" style="display: none;">
     <div class="modal-card modal-detail">
-      <button class="modal-close-btn" id="btnDetailClose" title="Close (Esc)">✕</button>
+      <button class="modal-close-btn" id="btnDetailClose" title="Close (Esc)"><img class="ui-icon ui-icon-13" src="../icons/x.svg" alt=""></button>
 
       <div class="detail-body">
         <!-- Left: Cover column with decorative background -->
@@ -399,15 +362,14 @@
           <div class="detail-titles">
             <h2 class="detail-title-en" id="detailTitleEn">Manga Title</h2>
             <div class="detail-title-jp" id="detailTitleJp">Japanese Title</div>
+            <div class="detail-alt-titles" id="detailAltTitles" style="display: none;"></div>
           </div>
 
           <!-- Reading Progress Card -->
           <div class="detail-progress-card">
             <div class="detail-progress-header">
               <span class="detail-progress-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                  <path d="M21 4H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14v-2H7V6h14V4zm-5 8H7v2h9v-2zm0-4H7v2h9V8zm4-6H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14v-2H7V4h13V2z"/>
-                </svg>
+                <img class="ui-icon" src="../icons/list-checks.svg" alt="">
               </span>
               <span class="detail-progress-label">Current Reading Progress</span>
               <span class="detail-progress-ratio" id="detailProgressRatio">Unread / Available: Ch. Unknown</span>
@@ -415,10 +377,8 @@
             <div class="read-edit-wrap">
               <input type="text" id="detailInputReadChap" placeholder="Enter last read chapter (e.g. 50)">
               <button id="btnSaveReadChap" class="btn-save-read">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="margin-right:5px;">
-                  <path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/>
-                </svg>
-                Save Progress
+                <img class="ui-icon ui-icon-14" src="../icons/save.svg" alt="">
+                <span>Save Progress</span>
               </button>
             </div>
             <div class="progress-bar-track">
@@ -432,9 +392,7 @@
               <div class="detail-sec-title">Available Chapters by Language</div>
             </div>
             <button id="btnFetchDetailChapters" class="btn-refresh-lang" title="Scan latest chapters from MangaDex">
-              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-              </svg>
+              <img class="ui-icon ui-icon-14" src="../icons/rotate-cw.svg" alt="">
               <span>Scan from MangaDex</span>
             </button>
             <div id="detailLangList" class="detail-lang-list"></div>
@@ -452,10 +410,8 @@
             <div class="detail-id-box">
               <code id="detailMangaId">...</code>
               <button class="btn-copy-id" id="btnCopyId" title="Copy MangaDex ID">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="margin-right:4px;">
-                  <path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/>
-                </svg>
-                Copy
+                <img class="ui-icon ui-icon-12" src="../icons/copy.svg" alt="">
+                <span>Copy</span>
               </button>
             </div>
           </div>
@@ -463,24 +419,16 @@
           <!-- Bottom Actions -->
           <div class="detail-actions">
             <a href="#" target="_blank" rel="noopener noreferrer" class="btn-primary-action" id="detailLinkMangaDex">
-              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                <polyline points="15 3 21 3 21 9"></polyline>
-                <line x1="10" y1="14" x2="21" y2="3"></line>
-              </svg>
+              <img class="ui-icon ui-icon-14" src="../icons/external-link.svg" alt="">
               <span>Open on MangaDex</span>
             </a>
             <button class="btn-secondary-action" id="btnDetailCopyTitle">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="margin-right:5px;">
-                <path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/>
-              </svg>
-              Copy Title
+              <img class="ui-icon ui-icon-13" src="../icons/copy.svg" alt="">
+              <span>Copy Title</span>
             </button>
             <button class="btn-secondary-action" id="btnDetailCopyMarkdown">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:5px;">
-                <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8l-4 4 4 4M17 8l4 4-4 4M14 4l-4 16"/>
-              </svg>
-              Copy Markdown
+              <img class="ui-icon ui-icon-13" src="../icons/code.svg" alt="">
+              <span>Copy Markdown</span>
             </button>
           </div>
         </div>
@@ -493,7 +441,7 @@
     <div class="modal-card modal-export">
       <div class="modal-header">
         <h3 class="modal-title">Export Library</h3>
-        <button class="modal-close-btn" id="btnExportClose">✕</button>
+        <button class="modal-close-btn" id="btnExportClose"><img class="ui-icon ui-icon-13" src="../icons/x.svg" alt=""></button>
       </div>
       <p class="modal-desc">Choose format to download your manga list. Export uses the currently selected account.</p>
 
@@ -504,25 +452,25 @@
 
       <div class="export-options-grid">
         <button class="export-option-card" id="btnExportTxt">
-          <div class="exp-icon">📄</div>
+          <div class="exp-icon"><img class="ui-icon ui-icon-22" src="../icons/file-text.svg" alt=""></div>
           <div class="exp-title">Text File (.txt)</div>
           <div class="exp-sub">Grouped cleanly by status with titles & links</div>
         </button>
 
         <button class="export-option-card" id="btnExportMd">
-          <div class="exp-icon">📝</div>
+          <div class="exp-icon"><img class="ui-icon ui-icon-22" src="../icons/file-code.svg" alt=""></div>
           <div class="exp-title">Markdown (.md)</div>
           <div class="exp-sub">Formatted headings, bullet points, and hyperlinks</div>
         </button>
 
         <button class="export-option-card" id="btnExportCsv">
-          <div class="exp-icon">📊</div>
+          <div class="exp-icon"><img class="ui-icon ui-icon-22" src="../icons/file-spreadsheet.svg" alt=""></div>
           <div class="exp-title">Spreadsheet (.csv)</div>
           <div class="exp-sub">Compatible with Microsoft Excel & Google Sheets (UTF-8 BOM)</div>
         </button>
 
         <button class="export-option-card" id="btnExportJson">
-          <div class="exp-icon">📦</div>
+          <div class="exp-icon"><img class="ui-icon ui-icon-22" src="../icons/braces.svg" alt=""></div>
           <div class="exp-title">Raw JSON (.json)</div>
           <div class="exp-sub">Full structured data for backups and programmatic use</div>
         </button>
@@ -535,16 +483,12 @@
     <div class="modal-card modal-import">
       <div class="modal-header">
         <h3 class="modal-title">Import Manga List</h3>
-        <button class="modal-close-btn" id="btnImportClose">✕</button>
+        <button class="modal-close-btn" id="btnImportClose"><img class="ui-icon ui-icon-13" src="../icons/x.svg" alt=""></button>
       </div>
       <p class="modal-desc">Select a .json, .csv, .md, or .txt file exported previously or from another source.</p>
       
       <div class="import-dropzone" id="importDropzone">
-        <svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="17 8 12 3 7 8"></polyline>
-          <line x1="12" y1="3" x2="12" y2="15"></line>
-        </svg>
+        <img class="ui-icon ui-icon-32" src="../icons/upload.svg" alt="">
         <div class="drop-text">Click or drag & drop a file here</div>
         <div class="drop-sub">Supported formats: .json, .csv, .md, .txt</div>
         <input type="file" id="fileImportInput" accept=".json,.csv,.txt,.md" style="display: none;">
@@ -567,7 +511,7 @@
     <div class="modal-card modal-sync-chapters">
       <div class="modal-header">
         <h3 class="modal-title">Sync Chapters & Reading Progress</h3>
-        <button class="modal-close-btn-header" id="btnSyncChaptersClose" title="Close (keeps scanning in background)">✕</button>
+        <button class="modal-close-btn-header" id="btnSyncChaptersClose" title="Close (keeps scanning in background)"><img class="ui-icon ui-icon-13" src="../icons/x.svg" alt=""></button>
       </div>
       <p class="modal-desc">Scan latest available chapters by language (EN, VI, JA...) and sync your last read progress from MangaDex.</p>
 
@@ -583,28 +527,22 @@
 
       <div class="sync-actions-row">
         <button id="btnStartSyncChapters" class="btn-sync-start">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <polygon points="5 3 19 12 5 21 5 3"></polygon>
-          </svg>
+          <img class="ui-icon ui-icon-14" src="../icons/play.svg" alt="">
           <span>Start Chapter Scan</span>
         </button>
         <button id="btnStopSyncChapters" class="btn-sync-stop" style="display: none;">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
-            <rect x="6" y="6" width="12" height="12" rx="2"></rect>
-          </svg>
+          <img class="ui-icon ui-icon-13" src="../icons/square.svg" alt="">
           <span>Stop Scan</span>
         </button>
         <button id="btnMinimizeSyncChapters" class="btn-sync-bg" style="display: none;">
-          <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-            <polyline points="15 3 21 3 21 9"></polyline>
-          </svg>
+          <img class="ui-icon ui-icon-13" src="../icons/external-link.svg" alt="">
           <span>Run in Background</span>
         </button>
       </div>
 
       <div class="sync-bg-notice" id="syncBgNotice" style="display: none;">
-        <span>💡 Scan will continue in background if you close this window or click outside.</span>
+        <img class="ui-icon ui-icon-14" src="../icons/lightbulb.svg" alt="">
+        <span>Scan will continue in background if you close this window or click outside.</span>
       </div>
     </div>
   </div>
@@ -613,9 +551,7 @@
   <div class="sync-floating-widget" id="syncFloatingWidget" style="display: none;">
     <div class="sync-float-content" id="syncFloatContent" title="Click to open chapter scan details">
       <div class="sync-float-spinner">
-        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-        </svg>
+        <img class="ui-icon ui-icon-16" src="../icons/rotate-cw.svg" alt="">
       </div>
       <div class="sync-float-info">
         <div class="sync-float-title">Scanning Chapters...</div>
@@ -627,12 +563,11 @@
     </div>
     <div class="sync-float-actions">
       <button class="btn-float-open" id="btnSyncFloatOpen" title="Open scan window">
-        <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.5" fill="none">
-          <polyline points="15 3 21 3 21 9"></polyline>
-          <line x1="10" y1="14" x2="21" y2="3"></line>
-        </svg>
+        <img class="ui-icon ui-icon-13" src="../icons/external-link.svg" alt="">
       </button>
-      <button class="btn-float-stop" id="btnSyncFloatStop" title="Stop scan">✕</button>
+      <button class="btn-float-stop" id="btnSyncFloatStop" title="Stop scan">
+        <img class="ui-icon ui-icon-12" src="../icons/x.svg" alt="">
+      </button>
     </div>
   </div>
 
@@ -656,11 +591,11 @@
 
   <!-- Scroll to Top Button -->
   <button class="btn-scroll-top" id="btnScrollTop" title="Scroll to top">
-    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="18 15 12 9 6 15"></polyline>
-    </svg>
+    <img class="ui-icon ui-icon-18" src="../icons/chevron-up.svg" alt="">
   </button>
 
-  <script src="../code/library.js"></script>
+  <div id="readProgressPopover" class="read-progress-popover" style="display: none;" role="tooltip"></div>
+
+  <script src="../code/library.js?v=4"></script>
 </body>
 </html>

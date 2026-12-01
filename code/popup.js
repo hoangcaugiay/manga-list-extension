@@ -1,4 +1,3 @@
-// code/popup.js - UI Manager, Multi-Account, Dark Theme & Exporters
 if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") {
   globalThis.browser = globalThis.chrome;
 }
@@ -32,6 +31,14 @@ const savedCountSpan = document.getElementById("savedCount");
 const statusDiv = document.getElementById("status");
 const btnStartText = document.getElementById("btnStartText");
 const progressTrack = document.getElementById("progressTrack");
+const btnTogglePwd = document.getElementById("btnTogglePwd");
+const customAccountSelect = document.getElementById("customAccountSelect");
+const customAccountTrigger = document.getElementById("customAccountTrigger");
+const customAccountSelectedText = document.getElementById("customAccountSelectedText");
+const customAccountOptions = document.getElementById("customAccountOptions");
+const mismatchWebUser = document.getElementById("mismatchWebUser");
+
+const DEFAULT_ACCOUNT_LABEL = "-- Select or add new --";
 
 let accounts = [];
 let isCurrentlyScraping = false;
@@ -39,25 +46,22 @@ let currentMangaCount = 0;
 let pendingImportItems = [];
 let pendingImportFileName = "";
 
-// Multi-Account Isolation Helpers
 function normalizeAccountKey(user) {
   if (!user) return "default";
   return String(user).trim().toLowerCase().replace(/[^a-z0-9_@.-]/g, "_");
 }
 
 function getCurrentAccountKey() {
-  const user = (accountSelect.value || usernameInput.value).trim();
-  return normalizeAccountKey(user);
+  return normalizeAccountKey((accountSelect.value || usernameInput.value).trim());
 }
 
 async function getAccountMangaList(accountKey) {
   const key = `mangaList_${accountKey}`;
   const res = await browser.storage.local.get([key, "mangaList"]);
-  if (res[key] && Array.isArray(res[key])) {
-    return res[key];
-  }
-  // Migration check: if no account-specific list yet, and legacy mangaList exists
-  if (res.mangaList && Array.isArray(res.mangaList) && res.mangaList.length > 0) {
+  if (Array.isArray(res[key])) return res[key];
+
+  // Migrate legacy global mangaList into account-scoped key when unassigned or matching
+  if (Array.isArray(res.mangaList) && res.mangaList.length > 0) {
     const { savedUsername } = await browser.storage.local.get("savedUsername");
     if (!savedUsername || normalizeAccountKey(savedUsername) === accountKey) {
       await browser.storage.local.set({ [key]: res.mangaList });
@@ -68,75 +72,54 @@ async function getAccountMangaList(accountKey) {
 }
 
 async function setAccountMangaList(accountKey, list) {
-  const key = `mangaList_${accountKey}`;
   await browser.storage.local.set({
-    [key]: list,
-    mangaList: list // keep global fallback updated
+    [`mangaList_${accountKey}`]: list,
+    mangaList: list
   });
 }
 
 async function removeAccountMangaList(accountKey) {
-  const key = `mangaList_${accountKey}`;
-  await browser.storage.local.remove([key, "mangaList"]);
+  await browser.storage.local.remove([`mangaList_${accountKey}`, "mangaList"]);
 }
 
 async function refreshAccountLibraryUI() {
-  const accountKey = getCurrentAccountKey();
-  const list = await getAccountMangaList(accountKey);
+  const list = await getAccountMangaList(getCurrentAccountKey());
   currentMangaCount = list.length;
   savedCountSpan.textContent = `Saved: ${currentMangaCount} manga`;
   updateUIState();
   return list;
 }
 
-// 1. Theme Management (Dark / Light)
-const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
-const MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+const iconSpan = (name, size = 16) =>
+  `<img class="ui-icon ui-icon-${size}" src="../icons/${name}.svg" width="${size}" height="${size}" alt="">`;
 
 function applyTheme(theme) {
-  if (theme === "dark") {
-    document.body.classList.add("dark");
-    btnThemeToggle.innerHTML = SUN_SVG;
-    btnThemeToggle.title = "Switch to Light theme";
-  } else {
-    document.body.classList.remove("dark");
-    btnThemeToggle.innerHTML = MOON_SVG;
-    btnThemeToggle.title = "Switch to Dark theme";
-  }
+  const isDark = theme === "dark";
+  document.body.classList.toggle("dark", isDark);
+  btnThemeToggle.innerHTML = iconSpan(isDark ? "sun" : "moon", 16);
+  btnThemeToggle.title = isDark ? "Switch to Light theme" : "Switch to Dark theme";
 }
 
 btnThemeToggle.addEventListener("click", async () => {
-  const isDark = document.body.classList.toggle("dark");
-  const newTheme = isDark ? "dark" : "light";
+  const newTheme = document.body.classList.toggle("dark") ? "dark" : "light";
   applyTheme(newTheme);
   await browser.storage.local.set({ theme: newTheme });
 });
 
-// Toggle Show/Hide Password
-const btnTogglePwd = document.getElementById("btnTogglePwd");
 btnTogglePwd?.addEventListener("click", () => {
   const isPwd = passwordInput.type === "password";
   passwordInput.type = isPwd ? "text" : "password";
   btnTogglePwd.setAttribute("aria-label", isPwd ? "Hide password" : "Show password");
-  btnTogglePwd.innerHTML = isPwd
-    ? '<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>'
-    : '<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+  btnTogglePwd.innerHTML = iconSpan(isPwd ? "eye-off" : "eye", 16);
 });
 
-// UI State Management (Enable / Disable Buttons based on state)
 function updateUIState() {
-  // 1. Scraping Controls
   btnStart.disabled = isCurrentlyScraping;
   btnStart.classList.toggle("running", isCurrentlyScraping);
-  if (btnStartText) {
-    btnStartText.textContent = isCurrentlyScraping ? "Scraping..." : "Start Scrape";
-  }
+  if (btnStartText) btnStartText.textContent = isCurrentlyScraping ? "Scraping..." : "Start Scrape";
   progressTrack?.classList.toggle("active", isCurrentlyScraping);
-
-  // Stop button only enabled while scraping
   btnStop.disabled = !isCurrentlyScraping;
 
-  // Form inputs disabled while scraping
   siteUrlInput.disabled = isCurrentlyScraping;
   usernameInput.disabled = isCurrentlyScraping;
   passwordInput.disabled = isCurrentlyScraping;
@@ -144,31 +127,21 @@ function updateUIState() {
   btnSaveAccount.disabled = isCurrentlyScraping;
   customAccountSelect?.classList.toggle("disabled", isCurrentlyScraping);
 
-  // 2. Account Delete Button (only enabled when an account is selected and not scraping)
-  const hasSelectedAccount = Boolean(accountSelect.value);
-  btnDeleteAccount.disabled = isCurrentlyScraping || !hasSelectedAccount;
+  btnDeleteAccount.disabled = isCurrentlyScraping || !accountSelect.value;
 
-  // 3. Export Buttons (only enabled if data exists and not scraping)
   const canExport = !isCurrentlyScraping && currentMangaCount > 0;
   btnExportTxt.disabled = !canExport;
   btnExportMd.disabled = !canExport;
   btnExportCsv.disabled = !canExport;
   btnExportJson.disabled = !canExport;
-
-  // 4. Clear Cache & Transfer Buttons
   btnClear.disabled = !canExport;
+
   if (btnImport) btnImport.disabled = isCurrentlyScraping;
   if (btnSyncAccount) {
     btnSyncAccount.style.display = currentMangaCount > 0 ? "inline-flex" : "none";
     btnSyncAccount.disabled = isCurrentlyScraping;
   }
 }
-
-// 2. Multi-Account Management & Custom Dropdown
-const customAccountSelect = document.getElementById("customAccountSelect");
-const customAccountTrigger = document.getElementById("customAccountTrigger");
-const customAccountSelectedText = document.getElementById("customAccountSelectedText");
-const customAccountOptions = document.getElementById("customAccountOptions");
 
 function closeCustomSelect() {
   customAccountSelect?.classList.remove("open");
@@ -183,50 +156,50 @@ customAccountTrigger?.addEventListener("click", (e) => {
 });
 
 document.addEventListener("click", (e) => {
-  if (!e.target.closest("#customAccountSelect")) {
-    closeCustomSelect();
-  }
+  if (!e.target.closest("#customAccountSelect")) closeCustomSelect();
 });
 
+function upsertAccount(username, password) {
+  const idx = accounts.findIndex(a => a.username === username);
+  if (idx >= 0) {
+    accounts[idx].password = password;
+  } else {
+    accounts.push({ username, password });
+  }
+}
+
 function renderAccounts(selectedUsername = "") {
-  accountSelect.innerHTML = '<option value="">-- Select or add new --</option>';
+  accountSelect.innerHTML = `<option value="">${DEFAULT_ACCOUNT_LABEL}</option>`;
   if (customAccountOptions) customAccountOptions.innerHTML = "";
 
-  const defaultOption = document.createElement("div");
-  defaultOption.className = "custom-option" + (!selectedUsername ? " selected" : "");
-  defaultOption.textContent = "-- Select or add new --";
-  defaultOption.addEventListener("click", () => {
-    accountSelect.value = "";
-    accountSelect.dispatchEvent(new Event("change"));
-    if (customAccountSelectedText) customAccountSelectedText.textContent = "-- Select or add new --";
-    closeCustomSelect();
-  });
-  if (customAccountOptions) customAccountOptions.appendChild(defaultOption);
+  const addCustomOption = (value, label, isSelected) => {
+    if (!customAccountOptions) return;
+    const el = document.createElement("div");
+    el.className = "custom-option" + (isSelected ? " selected" : "");
+    el.textContent = label;
+    el.addEventListener("click", () => {
+      accountSelect.value = value;
+      accountSelect.dispatchEvent(new Event("change"));
+      if (customAccountSelectedText) customAccountSelectedText.textContent = label;
+      closeCustomSelect();
+    });
+    customAccountOptions.appendChild(el);
+  };
 
-  let currentTitle = "-- Select or add new --";
+  addCustomOption("", DEFAULT_ACCOUNT_LABEL, !selectedUsername);
+  let currentTitle = DEFAULT_ACCOUNT_LABEL;
 
   accounts.forEach((acc) => {
+    const isSelected = acc.username === selectedUsername;
     const opt = document.createElement("option");
     opt.value = acc.username;
     opt.textContent = acc.username;
-    if (acc.username === selectedUsername) {
+    if (isSelected) {
       opt.selected = true;
       currentTitle = acc.username;
     }
     accountSelect.appendChild(opt);
-
-    if (customAccountOptions) {
-      const cOpt = document.createElement("div");
-      cOpt.className = "custom-option" + (acc.username === selectedUsername ? " selected" : "");
-      cOpt.textContent = acc.username;
-      cOpt.addEventListener("click", () => {
-        accountSelect.value = acc.username;
-        accountSelect.dispatchEvent(new Event("change"));
-        if (customAccountSelectedText) customAccountSelectedText.textContent = acc.username;
-        closeCustomSelect();
-      });
-      customAccountOptions.appendChild(cOpt);
-    }
+    addCustomOption(acc.username, acc.username, isSelected);
   });
 
   if (customAccountSelectedText) customAccountSelectedText.textContent = currentTitle;
@@ -235,12 +208,11 @@ function renderAccounts(selectedUsername = "") {
 
 accountSelect.addEventListener("change", async () => {
   const selectedUser = accountSelect.value;
-  if (customAccountSelectedText) {
-    customAccountSelectedText.textContent = selectedUser || "-- Select or add new --";
-  }
+  const displayLabel = selectedUser || DEFAULT_ACCOUNT_LABEL;
+  if (customAccountSelectedText) customAccountSelectedText.textContent = displayLabel;
   if (customAccountOptions) {
     Array.from(customAccountOptions.children).forEach((el) => {
-      el.classList.toggle("selected", el.textContent === (selectedUser || "-- Select or add new --"));
+      el.classList.toggle("selected", el.textContent === displayLabel);
     });
   }
 
@@ -254,6 +226,7 @@ accountSelect.addEventListener("change", async () => {
     checkActiveWebSession();
     return;
   }
+
   const found = accounts.find(a => a.username === selectedUser);
   if (found) {
     usernameInput.value = found.username;
@@ -276,13 +249,7 @@ btnSaveAccount.addEventListener("click", async () => {
     return;
   }
 
-  const existingIdx = accounts.findIndex(a => a.username === username);
-  if (existingIdx >= 0) {
-    accounts[existingIdx].password = password;
-  } else {
-    accounts.push({ username, password });
-  }
-
+  upsertAccount(username, password);
   await browser.storage.local.set({ savedAccounts: accounts, savedUsername: username, lastPassword: password });
   renderAccounts(username);
   await refreshAccountLibraryUI();
@@ -297,10 +264,9 @@ btnDeleteAccount.addEventListener("click", async () => {
   }
 
   if (confirm(`Are you sure you want to delete account "${selectedUser}" and its cached manga?`)) {
-    const accKey = normalizeAccountKey(selectedUser);
     accounts = accounts.filter(a => a.username !== selectedUser);
     await browser.storage.local.set({ savedAccounts: accounts });
-    await removeAccountMangaList(accKey);
+    await removeAccountMangaList(normalizeAccountKey(selectedUser));
     renderAccounts("");
     usernameInput.value = "";
     passwordInput.value = "";
@@ -309,19 +275,18 @@ btnDeleteAccount.addEventListener("click", async () => {
   }
 });
 
-// 3. Load Saved Settings on Startup & Window Isolation
 async function isIncognitoWindow() {
-  if (Boolean(browser.extension?.inIncognitoContext || chrome?.extension?.inIncognitoContext)) {
+  if (Boolean(browser.extension?.inIncognitoContext || globalThis.chrome?.extension?.inIncognitoContext)) {
     return true;
   }
   try {
     const win = await browser.windows.getCurrent();
-    if (win && win.incognito) return true;
-  } catch (e) {}
+    if (win?.incognito) return true;
+  } catch {}
   try {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    if (tab && tab.incognito) return true;
-  } catch (e) {}
+    if (tab?.incognito) return true;
+  } catch {}
   return false;
 }
 
@@ -338,7 +303,6 @@ browser.storage.local.get([
   "syncIncognito"
 ]).then(async (res) => {
   applyTheme(res.theme || "dark");
-
   siteUrlInput.value = res.savedSiteUrl || "https://mangadex.org/";
 
   accounts = Array.isArray(res.savedAccounts) ? res.savedAccounts : [];
@@ -349,26 +313,19 @@ browser.storage.local.get([
 
   if (res.savedUsername) usernameInput.value = res.savedUsername;
   if (res.lastPassword) passwordInput.value = res.lastPassword;
-
   fetchDetailsCheckbox.checked = res.fetchDetails === true;
 
-  const initialList = await refreshAccountLibraryUI();
+  await refreshAccountLibraryUI();
 
   const isCurrentIncognito = await isIncognitoWindow();
   const isSameContext = res.syncIncognito === undefined || res.syncIncognito === isCurrentIncognito;
-
-  if (res.isScraping && isSameContext) {
-    isCurrentlyScraping = true;
-  } else {
-    isCurrentlyScraping = false;
-  }
+  isCurrentlyScraping = Boolean(res.isScraping && isSameContext);
 
   let initialStatus = res.scrapeStatus;
   if (res.isScraping && !isSameContext) {
-    initialStatus = `Ready (Sync in progress in ${res.syncIncognito ? "Private" : "Main"} window)`;
-    setStatus(initialStatus);
+    setStatus(`Ready (Sync in progress in ${res.syncIncognito ? "Private" : "Main"} window)`);
   } else if (initialStatus) {
-    if (initialStatus.startsWith("Completed") || initialStatus.startsWith("Error") || initialStatus.startsWith("Ready") || initialStatus.startsWith("Done") || initialStatus.startsWith("Cache cleared")) {
+    if (/^(Completed|Error|Ready|Done|Cache cleared)/.test(initialStatus)) {
       isCurrentlyScraping = false;
       browser.storage.local.set({ isScraping: false });
     }
@@ -392,16 +349,14 @@ browser.storage.local.get([
   checkActiveWebSession();
 });
 
-// Check Active Web Session & Detect Account Mismatch
 async function checkActiveWebSession() {
   const sessionDot = document.getElementById("sessionDot");
   const sessionText = document.getElementById("sessionText");
   const accountMismatchWarning = document.getElementById("accountMismatchWarning");
-  const mismatchWebUser = document.getElementById("mismatchWebUser");
 
   try {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    if (!tab || !tab.url || !tab.url.includes("mangadex.org")) {
+    if (!tab?.url?.includes("mangadex.org")) {
       if (sessionDot) sessionDot.className = "session-dot dot-gray";
       if (sessionText) sessionText.textContent = "Web session: Not on MangaDex";
       if (accountMismatchWarning) accountMismatchWarning.style.display = "none";
@@ -409,12 +364,14 @@ async function checkActiveWebSession() {
     }
 
     const res = await browser.tabs.sendMessage(tab.id, { action: "GET_CURRENT_USER" }).catch(() => null);
-    if (res && res.username) {
+    if (res?.username) {
       if (sessionDot) sessionDot.className = "session-dot dot-green";
       if (sessionText) sessionText.textContent = `Web session: ${res.username}`;
 
       const selectedAccount = (accountSelect.value || usernameInput.value).trim();
-      const isMismatch = selectedAccount && !selectedAccount.toLowerCase().includes(res.username.toLowerCase()) && !res.username.toLowerCase().includes(selectedAccount.toLowerCase());
+      const isMismatch = selectedAccount
+        && !selectedAccount.toLowerCase().includes(res.username.toLowerCase())
+        && !res.username.toLowerCase().includes(selectedAccount.toLowerCase());
 
       if (accountMismatchWarning) {
         if (isMismatch) {
@@ -429,7 +386,7 @@ async function checkActiveWebSession() {
       if (sessionText) sessionText.textContent = "Web session: Not logged in";
       if (accountMismatchWarning) accountMismatchWarning.style.display = "none";
     }
-  } catch (e) {
+  } catch {
     if (sessionDot) sessionDot.className = "session-dot dot-gray";
     if (sessionText) sessionText.textContent = "Web session: Unknown";
   }
@@ -440,11 +397,11 @@ document.getElementById("btnSwitchToWebAccount")?.addEventListener("click", asyn
   const targetUser = mismatchWebUser?.textContent?.trim();
   if (!targetUser) return;
 
-  const found = accounts.find(a => 
-    a.username.toLowerCase() === targetUser.toLowerCase() ||
-    a.username.toLowerCase().includes(targetUser.toLowerCase()) ||
-    targetUser.toLowerCase().includes(a.username.toLowerCase())
-  );
+  const targetLower = targetUser.toLowerCase();
+  const found = accounts.find((a) => {
+    const u = a.username.toLowerCase();
+    return u === targetLower || u.includes(targetLower) || targetLower.includes(u);
+  });
 
   const newUsername = found ? found.username : targetUser;
   if (!accounts.some(a => a.username === newUsername)) {
@@ -466,25 +423,25 @@ fetchDetailsCheckbox.addEventListener("change", () => {
 });
 
 browser.storage.onChanged.addListener(async (changes, area) => {
-  if (area === "local") {
-    const isCurrentIncognito = await isIncognitoWindow();
-    const { syncIncognito, isScraping } = await browser.storage.local.get(["syncIncognito", "isScraping"]);
-    const isSameContext = syncIncognito === undefined || syncIncognito === isCurrentIncognito;
+  if (area !== "local") return;
 
-    const currentKey = `mangaList_${getCurrentAccountKey()}`;
-    if (changes[currentKey] || changes.mangaList) {
-      await refreshAccountLibraryUI();
-    }
-    if (changes.isScraping !== undefined) {
-      isCurrentlyScraping = Boolean(changes.isScraping.newValue) && isSameContext;
-      updateUIState();
-    }
-    if (changes.scrapeStatus) {
-      if (isSameContext) {
-        setStatus(changes.scrapeStatus.newValue);
-      } else if (isScraping) {
-        setStatus(`Ready (Sync running in ${syncIncognito ? "Private" : "Main"} window)`);
-      }
+  const isCurrentIncognito = await isIncognitoWindow();
+  const { syncIncognito, isScraping } = await browser.storage.local.get(["syncIncognito", "isScraping"]);
+  const isSameContext = syncIncognito === undefined || syncIncognito === isCurrentIncognito;
+
+  const currentKey = `mangaList_${getCurrentAccountKey()}`;
+  if (changes[currentKey] || changes.mangaList) {
+    await refreshAccountLibraryUI();
+  }
+  if (changes.isScraping !== undefined) {
+    isCurrentlyScraping = Boolean(changes.isScraping.newValue) && isSameContext;
+    updateUIState();
+  }
+  if (changes.scrapeStatus) {
+    if (isSameContext) {
+      setStatus(changes.scrapeStatus.newValue);
+    } else if (isScraping) {
+      setStatus(`Ready (Sync running in ${syncIncognito ? "Private" : "Main"} window)`);
     }
   }
 });
@@ -493,7 +450,13 @@ function setStatus(text) {
   statusDiv.textContent = text;
 }
 
-// 4. Start Scraping
+async function failScrapingState(statusMsg) {
+  setStatus(statusMsg);
+  isCurrentlyScraping = false;
+  await browser.storage.local.set({ isScraping: false });
+  updateUIState();
+}
+
 btnStart.addEventListener("click", async () => {
   const siteUrl = siteUrlInput.value.trim() || "https://mangadex.org/";
   const username = usernameInput.value.trim();
@@ -501,12 +464,7 @@ btnStart.addEventListener("click", async () => {
   const fetchDetails = fetchDetailsCheckbox.checked;
 
   if (username) {
-    const idx = accounts.findIndex(a => a.username === username);
-    if (idx >= 0) {
-      accounts[idx].password = password;
-    } else {
-      accounts.push({ username, password });
-    }
+    upsertAccount(username, password);
     renderAccounts(username);
   }
 
@@ -526,47 +484,29 @@ btnStart.addEventListener("click", async () => {
   setStatus("Connecting to MangaDex...");
 
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !tab.id) {
-    setStatus("Browser tab not found.");
-    isCurrentlyScraping = false;
-    await browser.storage.local.set({ isScraping: false });
-    updateUIState();
+  if (!tab?.id) {
+    await failScrapingState("Browser tab not found.");
     return;
   }
 
   const isTargetSite = tab.url && (tab.url.includes("mangadex.org") || tab.url.includes("auth.mangadex.org"));
-
   if (!isTargetSite) {
-    setStatus("Opening MangaDex website... Please log in and click Start Scrape again.");
-    isCurrentlyScraping = false;
-    await browser.storage.local.set({ isScraping: false });
-    updateUIState();
+    await failScrapingState("Opening MangaDex website... Please log in and click Start Scrape again.");
     await browser.tabs.update(tab.id, { url: siteUrl });
     return;
   }
 
   try {
-    const accountKey = getCurrentAccountKey();
     const res = await browser.tabs.sendMessage(tab.id, {
       action: "START_SCRAPE",
-      payload: { siteUrl, username, password, fetchDetails, accountKey }
+      payload: { siteUrl, username, password, fetchDetails, accountKey: getCurrentAccountKey() }
     });
-
-    if (res && res.error) {
-      setStatus(res.error);
-      isCurrentlyScraping = false;
-      await browser.storage.local.set({ isScraping: false });
-      updateUIState();
-    }
-  } catch (err) {
-    setStatus("Please refresh (F5) the MangaDex tab and try again.");
-    isCurrentlyScraping = false;
-    await browser.storage.local.set({ isScraping: false });
-    updateUIState();
+    if (res?.error) await failScrapingState(res.error);
+  } catch {
+    await failScrapingState("Please refresh (F5) the MangaDex tab and try again.");
   }
 });
 
-// Stop Scraper & Sync
 btnStop.addEventListener("click", async () => {
   const isCurrentIncognito = await isIncognitoWindow();
   const { syncIncognito } = await browser.storage.local.get("syncIncognito");
@@ -583,12 +523,11 @@ btnStop.addEventListener("click", async () => {
   await browser.storage.local.set({ isScraping: false, scrapeStatus: "Stopped by user." });
 
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  if (tab && tab.id) {
+  if (tab?.id) {
     browser.tabs.sendMessage(tab.id, { action: "STOP_SCRAPE" }).catch(() => {});
   }
 });
 
-// Clear Cache
 btnClear.addEventListener("click", async () => {
   const accountKey = getCurrentAccountKey();
   const displayName = accountSelect.value || usernameInput.value || "current account";
@@ -601,13 +540,10 @@ btnClear.addEventListener("click", async () => {
   }
 });
 
-// Open Visual Library Tab
 btnOpenLibrary?.addEventListener("click", () => {
-  const url = browser.runtime.getURL("pages/library.html");
-  browser.tabs.create({ url });
+  browser.tabs.create({ url: browser.runtime.getURL("pages/library.html") });
 });
 
-// 5. Build Grouped Text
 function buildGroupedText(mangaList) {
   const statusDisplayNames = {
     reading: "Reading",
@@ -620,110 +556,70 @@ function buildGroupedText(mangaList) {
 
   const groups = {};
   for (const item of mangaList) {
-    const s = item.status || "reading";
-    const groupName = statusDisplayNames[s] || "Reading";
-    if (!groups[groupName]) groups[groupName] = [];
-    groups[groupName].push(item);
+    const groupName = statusDisplayNames[item.status || "reading"] || "Reading";
+    (groups[groupName] ||= []).push(item);
   }
 
   const preferredOrder = ["Reading", "On-Hold", "Plan to Read", "Completed", "Dropped", "Re-reading"];
+  const orderedGroups = [
+    ...preferredOrder,
+    ...Object.keys(groups).filter(g => !preferredOrder.includes(g))
+  ];
+
   const lines = [];
-
-  for (const groupName of preferredOrder) {
+  for (const groupName of orderedGroups) {
     const items = groups[groupName];
-    if (items && items.length > 0) {
-      lines.push(`### ${groupName}`);
-      for (const item of items) {
-        const title = item.titleEn || item.titleJp || "Untitled";
-        lines.push(`# ${title}`);
-        const links = item.externalLinks && item.externalLinks.length > 0 ? item.externalLinks : [item.url];
-        for (const link of links) {
-          lines.push(link);
-        }
-      }
-    }
-  }
-
-  for (const groupName of Object.keys(groups)) {
-    if (!preferredOrder.includes(groupName)) {
-      lines.push(`### ${groupName}`);
-      for (const item of groups[groupName]) {
-        const title = item.titleEn || item.titleJp || "Untitled";
-        lines.push(`# ${title}`);
-        const links = item.externalLinks && item.externalLinks.length > 0 ? item.externalLinks : [item.url];
-        for (const link of links) {
-          lines.push(link);
-        }
-      }
+    if (!items?.length) continue;
+    lines.push(`### ${groupName}`);
+    for (const item of items) {
+      lines.push(`# ${item.titleEn || item.titleJp || "Untitled"}`);
+      const links = item.externalLinks?.length ? item.externalLinks : [item.url];
+      lines.push(...links);
     }
   }
 
   return lines.join("\n");
 }
 
-// 6. Export Handlers
-btnExportTxt.addEventListener("click", async () => {
+async function exportAccountData(getFilename, mimeType, buildContent) {
   const accountKey = getCurrentAccountKey();
   const mangaList = await getAccountMangaList(accountKey);
   if (!mangaList.length) {
     setStatus(`No manga data to export for account "${accountKey}"!`);
     return;
   }
-  const content = buildGroupedText(mangaList);
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8;" });
-  downloadBlob(blob, `manga_list_${accountKey}.txt`);
-  setStatus(`Exported ${mangaList.length} manga to manga_list_${accountKey}.txt`);
-});
+  const filename = getFilename(accountKey);
+  downloadBlob(new Blob([buildContent(mangaList)], { type: mimeType }), filename);
+  setStatus(`Exported ${mangaList.length} manga to ${filename}`);
+}
 
-btnExportMd.addEventListener("click", async () => {
-  const accountKey = getCurrentAccountKey();
-  const mangaList = await getAccountMangaList(accountKey);
-  if (!mangaList.length) {
-    setStatus(`No manga data to export for account "${accountKey}"!`);
-    return;
-  }
-  const content = buildGroupedText(mangaList);
-  const blob = new Blob([content], { type: "text/markdown;charset=utf-8;" });
-  downloadBlob(blob, `manga_list_${accountKey}.md`);
-  setStatus(`Exported ${mangaList.length} manga to manga_list_${accountKey}.md`);
-});
+btnExportTxt.addEventListener("click", () =>
+  exportAccountData(k => `manga_list_${k}.txt`, "text/plain;charset=utf-8;", buildGroupedText)
+);
 
-btnExportCsv.addEventListener("click", async () => {
-  const accountKey = getCurrentAccountKey();
-  const mangaList = await getAccountMangaList(accountKey);
-  if (!mangaList.length) {
-    setStatus(`No manga data to export for account "${accountKey}"!`);
-    return;
-  }
+btnExportMd.addEventListener("click", () =>
+  exportAccountData(k => `manga_list_${k}.md`, "text/markdown;charset=utf-8;", buildGroupedText)
+);
 
-  const headers = ["Japanese Title", "English Title", "Status", "Total Chapters", "Last Read Chapter", "URL", "Links (MAL/AniList/MU)"];
-  const rows = mangaList.map(item => [
-    escapeCsv(item.titleJp || ""),
-    escapeCsv(item.titleEn || ""),
-    escapeCsv(item.status || "reading"),
-    item.totalChapters ?? "",
-    item.lastReadChapter ?? "",
-    escapeCsv(item.url || ""),
-    escapeCsv((item.externalLinks || []).join(" | "))
-  ]);
+btnExportCsv.addEventListener("click", () =>
+  exportAccountData(k => `mangadex_library_${k}.csv`, "text/csv;charset=utf-8;", (mangaList) => {
+    const headers = ["Japanese Title", "English Title", "Status", "Total Chapters", "Last Read Chapter", "URL", "Links (MAL/AniList/MU)"];
+    const rows = mangaList.map(item => [
+      escapeCsv(item.titleJp || ""),
+      escapeCsv(item.titleEn || ""),
+      escapeCsv(item.status || "reading"),
+      item.totalChapters ?? "",
+      item.lastReadChapter ?? "",
+      escapeCsv(item.url || ""),
+      escapeCsv((item.externalLinks || []).join(" | "))
+    ]);
+    return "\uFEFF" + [headers.join(","), ...rows.map(r => r.join(","))].join("\r\n");
+  })
+);
 
-  const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(r => r.join(","))].join("\r\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  downloadBlob(blob, `mangadex_library_${accountKey}.csv`);
-  setStatus(`Exported ${mangaList.length} manga to mangadex_library_${accountKey}.csv`);
-});
-
-btnExportJson.addEventListener("click", async () => {
-  const accountKey = getCurrentAccountKey();
-  const mangaList = await getAccountMangaList(accountKey);
-  if (!mangaList.length) {
-    setStatus(`No manga data to export for account "${accountKey}"!`);
-    return;
-  }
-  const blob = new Blob([JSON.stringify(mangaList, null, 2)], { type: "application/json" });
-  downloadBlob(blob, `manga_list_${accountKey}.json`);
-  setStatus(`Exported ${mangaList.length} manga to manga_list_${accountKey}.json`);
-});
+btnExportJson.addEventListener("click", () =>
+  exportAccountData(k => `manga_list_${k}.json`, "application/json", list => JSON.stringify(list, null, 2))
+);
 
 function escapeCsv(str) {
   return `"${String(str).replace(/"/g, '""')}"`;
@@ -738,23 +634,26 @@ function downloadBlob(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-// 7. File Import & Smart Format Detection
 function escapeHtml(str) {
   const div = document.createElement("div");
   div.textContent = str;
   return div.innerHTML;
 }
 
+const STATUS_MATCHERS = [
+  [["re_reading", "rereading"], "re_reading"],
+  [["reading"], "reading"],
+  [["completed", "finish"], "completed"],
+  [["hold", "on_hold"], "on_hold"],
+  [["plan", "plan_to_read"], "plan_to_read"],
+  [["drop", "dropped"], "dropped"]
+];
+
 function normalizeStatus(raw) {
   if (!raw) return "reading";
   const s = String(raw).toLowerCase().trim().replace(/[\s-]+/g, "_");
-  if (s.includes("re_reading") || s.includes("rereading")) return "re_reading";
-  if (s.includes("reading")) return "reading";
-  if (s.includes("completed") || s.includes("finish")) return "completed";
-  if (s.includes("hold") || s.includes("on_hold")) return "on_hold";
-  if (s.includes("plan") || s.includes("plan_to_read")) return "plan_to_read";
-  if (s.includes("drop") || s.includes("dropped")) return "dropped";
-  return "reading";
+  const matched = STATUS_MATCHERS.find(([tokens]) => tokens.some(t => s.includes(t)));
+  return matched ? matched[1] : "reading";
 }
 
 function generateSimpleId(seed) {
@@ -768,11 +667,15 @@ function generateSimpleId(seed) {
   return `import-${hex}-${Math.random().toString(16).slice(2, 6)}`;
 }
 
+function extractMangaDexId(url) {
+  return url?.match(/\/title\/([0-9a-fA-F-]+)/)?.[1] || "";
+}
+
 function parseJsonManga(content) {
   let data;
   try {
     data = JSON.parse(content);
-  } catch (e) {
+  } catch {
     return null;
   }
 
@@ -787,11 +690,7 @@ function parseJsonManga(content) {
     if (!titleEn && !titleJp) continue;
 
     const url = item.url || "";
-    let id = item.id;
-    if (!id) {
-      const urlMatch = url.match(/\/title\/([0-9a-fA-F-]+)/);
-      id = urlMatch ? urlMatch[1] : generateSimpleId(url || titleEn || titleJp);
-    }
+    const id = item.id || extractMangaDexId(url) || generateSimpleId(url || titleEn || titleJp);
 
     result.push({
       id,
@@ -801,7 +700,12 @@ function parseJsonManga(content) {
       totalChapters: item.totalChapters ?? "Unknown",
       lastReadChapter: item.lastReadChapter ?? "Unread",
       url,
-      externalLinks: Array.isArray(item.externalLinks) ? item.externalLinks : []
+      externalLinks: Array.isArray(item.externalLinks) ? item.externalLinks : [],
+      ...(Array.isArray(item.altTitles) ? { altTitles: item.altTitles } : {}),
+      ...(item.createdAt ? { createdAt: item.createdAt } : {}),
+      ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}),
+      ...(item.latestChapterUpdatedAt ? { latestChapterUpdatedAt: item.latestChapterUpdatedAt } : {}),
+      ...(item.addedAt ? { addedAt: item.addedAt } : {})
     });
   }
 
@@ -809,10 +713,7 @@ function parseJsonManga(content) {
 }
 
 function parseCsvManga(content) {
-  let text = content;
-  if (text.charCodeAt(0) === 0xFEFF) {
-    text = text.slice(1);
-  }
+  const text = content.charCodeAt(0) === 0xFEFF ? content.slice(1) : content;
 
   const rows = [];
   let currentRow = [];
@@ -830,11 +731,11 @@ function parseCsvManga(content) {
       } else {
         insideQuotes = !insideQuotes;
       }
-    } else if (char === ',' && !insideQuotes) {
+    } else if (char === "," && !insideQuotes) {
       currentRow.push(currentField);
       currentField = "";
-    } else if ((char === '\r' || char === '\n') && !insideQuotes) {
-      if (char === '\r' && nextChar === '\n') i++;
+    } else if ((char === "\r" || char === "\n") && !insideQuotes) {
+      if (char === "\r" && nextChar === "\n") i++;
       currentRow.push(currentField);
       currentField = "";
       if (currentRow.length > 0 && currentRow.some(f => f.trim() !== "")) {
@@ -863,27 +764,22 @@ function parseCsvManga(content) {
   const urlIdx = header.findIndex(h => h.includes("url") || h.includes("link"));
   const extIdx = header.findIndex(h => h.includes("mal") || h.includes("links") || h.includes("external"));
 
+  const col = (row, idx, fallbackIdx) => (idx >= 0 ? row[idx] : row[fallbackIdx])?.trim() || "";
+
   const results = [];
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
-    const titleJp = (jpIdx >= 0 ? row[jpIdx] : row[0])?.trim() || "";
-    const titleEn = (enIdx >= 0 ? row[enIdx] : row[1])?.trim() || "";
+    const titleJp = col(row, jpIdx, 0);
+    const titleEn = col(row, enIdx, 1);
     if (!titleJp && !titleEn) continue;
 
-    const rawStatus = (statusIdx >= 0 ? row[statusIdx] : row[2])?.trim() || "reading";
-    const totalChapters = (totalIdx >= 0 ? row[totalIdx] : row[3])?.trim() || "Unknown";
-    const lastReadChapter = (readIdx >= 0 ? row[readIdx] : row[4])?.trim() || "Unread";
-    const url = (urlIdx >= 0 ? row[urlIdx] : row[5])?.trim() || "";
-    const linksRaw = (extIdx >= 0 ? row[extIdx] : row[6])?.trim() || "";
+    const rawStatus = col(row, statusIdx, 2) || "reading";
+    const totalChapters = col(row, totalIdx, 3) || "Unknown";
+    const lastReadChapter = col(row, readIdx, 4) || "Unread";
+    const url = col(row, urlIdx, 5);
+    const linksRaw = col(row, extIdx, 6);
     const externalLinks = linksRaw ? linksRaw.split(/\s*\|\s*/).map(l => l.trim()).filter(Boolean) : [];
-
-    let id = "";
-    const urlMatch = url.match(/\/title\/([0-9a-fA-F-]+)/);
-    if (urlMatch) {
-      id = urlMatch[1];
-    } else {
-      id = generateSimpleId(url || titleEn || titleJp);
-    }
+    const id = extractMangaDexId(url) || generateSimpleId(url || titleEn || titleJp);
 
     results.push({
       id,
@@ -920,12 +816,7 @@ function parseTextOrMarkdownManga(content) {
         }
       }
 
-      let id = "";
-      if (mangaDexUrl) {
-        const match = mangaDexUrl.match(/\/title\/([0-9a-fA-F-]+)/);
-        if (match) id = match[1];
-      }
-      if (!id) id = generateSimpleId(mangaDexUrl || currentTitle);
+      const id = extractMangaDexId(mangaDexUrl) || generateSimpleId(mangaDexUrl || currentTitle);
 
       results.push({
         id,
@@ -934,7 +825,7 @@ function parseTextOrMarkdownManga(content) {
         status: currentStatus,
         totalChapters: "Unknown",
         lastReadChapter: "Unread",
-        url: mangaDexUrl || (currentLinks[0] || ""),
+        url: mangaDexUrl || currentLinks[0] || "",
         externalLinks: extLinks
       });
     }
@@ -946,22 +837,18 @@ function parseTextOrMarkdownManga(content) {
     const line = rawLine.trim();
     if (!line) continue;
 
-    // Status group header: "### Reading"
     if (line.startsWith("###")) {
       commitCurrent();
-      const statusText = line.replace(/^###\s*/, "").trim();
-      currentStatus = normalizeStatus(statusText);
+      currentStatus = normalizeStatus(line.replace(/^###\s*/, "").trim());
       continue;
     }
 
-    // Title header: "# One Piece"
     if (line.startsWith("# ")) {
       commitCurrent();
       currentTitle = line.replace(/^#\s*/, "").trim();
       continue;
     }
 
-    // Markdown link format: "- [Title](url)" or "[Title](url)"
     const mdLinkMatch = line.match(/\[(.*?)\]\((https?:\/\/[^\s)]+)\)/);
     if (mdLinkMatch) {
       commitCurrent();
@@ -970,13 +857,11 @@ function parseTextOrMarkdownManga(content) {
       continue;
     }
 
-    // Raw URL line
     if (/^https?:\/\//i.test(line)) {
       currentLinks.push(line);
       continue;
     }
 
-    // Fallback: simple text line
     if (!currentTitle && !line.startsWith("-") && !line.startsWith("*") && !line.startsWith("//")) {
       currentTitle = line;
     }
@@ -990,20 +875,17 @@ function parseImportFile(fileName, content) {
   const ext = (fileName.split(".").pop() || "").toLowerCase();
   const trimmed = content.trim();
 
-  // 1. JSON
   if (ext === "json" || trimmed.startsWith("[") || trimmed.startsWith("{")) {
     const jsonResult = parseJsonManga(content);
     if (jsonResult) return { format: "JSON", items: jsonResult };
   }
 
-  // 2. CSV
   const firstLine = trimmed.split(/\r?\n/)[0] || "";
   if (ext === "csv" || firstLine.includes(",")) {
     const csvResult = parseCsvManga(content);
     if (csvResult) return { format: "CSV", items: csvResult };
   }
 
-  // 3. Markdown / TXT
   const txtResult = parseTextOrMarkdownManga(content);
   if (txtResult) return { format: "Markdown/TXT", items: txtResult };
 
@@ -1025,13 +907,7 @@ function mergeMangaLists(existingList, importedList) {
 
   for (const item of importedList) {
     const key = (item.titleEn || item.titleJp || "").toLowerCase();
-    let target = null;
-
-    if (item.id && existingMap.has(item.id)) {
-      target = existingMap.get(item.id);
-    } else if (key && titleMap.has(key)) {
-      target = titleMap.get(key);
-    }
+    const target = (item.id && existingMap.get(item.id)) || (key && titleMap.get(key)) || null;
 
     if (target) {
       if (item.titleEn && !target.titleEn) target.titleEn = item.titleEn;
@@ -1041,8 +917,7 @@ function mergeMangaLists(existingList, importedList) {
       if (item.lastReadChapter && item.lastReadChapter !== "Unread") target.lastReadChapter = item.lastReadChapter;
       if (item.url && !target.url) target.url = item.url;
       if (Array.isArray(item.externalLinks) && item.externalLinks.length > 0) {
-        const union = new Set([...(target.externalLinks || []), ...item.externalLinks]);
-        target.externalLinks = Array.from(union);
+        target.externalLinks = Array.from(new Set([...(target.externalLinks || []), ...item.externalLinks]));
       }
       updatedCount++;
     } else {
@@ -1063,9 +938,16 @@ function closeImportModal() {
   pendingImportFileName = "";
 }
 
+async function mergePendingIntoAccount(accountKey, items) {
+  const currentList = await getAccountMangaList(accountKey);
+  const result = mergeMangaLists([...currentList], items);
+  await setAccountMangaList(accountKey, result.mergedList);
+  await refreshAccountLibraryUI();
+  return result;
+}
+
 btnImport?.addEventListener("click", () => {
-  if (isCurrentlyScraping) return;
-  fileImportInput?.click();
+  if (!isCurrentlyScraping) fileImportInput?.click();
 });
 
 fileImportInput?.addEventListener("change", async (e) => {
@@ -1078,7 +960,7 @@ fileImportInput?.addEventListener("change", async (e) => {
     const content = await file.text();
     const parsed = parseImportFile(file.name, content);
 
-    if (!parsed || !parsed.items.length) {
+    if (!parsed?.items.length) {
       setStatus(`Error: Could not recognize any valid manga in "${file.name}".`);
       fileImportInput.value = "";
       return;
@@ -1087,17 +969,13 @@ fileImportInput?.addEventListener("change", async (e) => {
     pendingImportItems = parsed.items;
     pendingImportFileName = file.name;
 
-    const accountKey = getCurrentAccountKey();
-    const currentList = await getAccountMangaList(accountKey);
-
+    const currentList = await getAccountMangaList(getCurrentAccountKey());
     if (importModalDesc) {
       importModalDesc.innerHTML = `Found <strong>${pendingImportItems.length} manga</strong> (${parsed.format}) in <em>${escapeHtml(file.name)}</em>.<br>What would you like to do with this list?`;
     }
-
     if (btnImportReplace) {
       btnImportReplace.style.display = currentList.length > 0 ? "block" : "none";
     }
-
     if (importModal) {
       importModal.style.display = "flex";
     }
@@ -1119,18 +997,8 @@ btnImportSyncAccount?.addEventListener("click", async () => {
   }
 
   const itemsToSync = [...pendingImportItems];
-  const fileName = pendingImportFileName;
-
-  // Also save/merge into account storage cache
-  const accountKey = getCurrentAccountKey();
-  const currentList = await getAccountMangaList(accountKey);
-  const { mergedList } = mergeMangaLists([...currentList], itemsToSync);
-  await setAccountMangaList(accountKey, mergedList);
-  await refreshAccountLibraryUI();
-
+  await mergePendingIntoAccount(getCurrentAccountKey(), itemsToSync);
   closeImportModal();
-
-  // Trigger sync to MangaDex account
   await startSyncToMangaDex(itemsToSync);
 });
 
@@ -1152,18 +1020,13 @@ btnImportMerge?.addEventListener("click", async () => {
     return;
   }
   const accountKey = getCurrentAccountKey();
-  const currentList = await getAccountMangaList(accountKey);
-  const { mergedList, addedCount, updatedCount } = mergeMangaLists([...currentList], pendingImportItems);
-
-  await setAccountMangaList(accountKey, mergedList);
-  await refreshAccountLibraryUI();
+  const { mergedList, addedCount, updatedCount } = await mergePendingIntoAccount(accountKey, pendingImportItems);
   setStatus(`Saved to ${accountKey}! Total: ${mergedList.length} manga (+${addedCount} new, ${updatedCount} updated).`);
   closeImportModal();
 });
 
-// 8. Sync Saved Manga to MangaDex Account
 async function startSyncToMangaDex(itemsToSync) {
-  if (!itemsToSync || !itemsToSync.length) {
+  if (!itemsToSync?.length) {
     setStatus("No manga to sync.");
     return;
   }
@@ -1171,8 +1034,7 @@ async function startSyncToMangaDex(itemsToSync) {
   const siteUrl = siteUrlInput.value.trim() || "https://mangadex.org/";
   let [tab] = await browser.tabs.query({ active: true, currentWindow: true });
 
-  const isTargetSite = tab && tab.url && (tab.url.includes("mangadex.org") || tab.url.includes("auth.mangadex.org"));
-
+  const isTargetSite = tab?.url && (tab.url.includes("mangadex.org") || tab.url.includes("auth.mangadex.org"));
   if (!isTargetSite) {
     const tabs = await browser.tabs.query({ url: "*://*.mangadex.org/*" });
     if (tabs.length > 0) {
@@ -1196,18 +1058,9 @@ async function startSyncToMangaDex(itemsToSync) {
       action: "SYNC_TO_ACCOUNT",
       payload: { items: itemsToSync }
     });
-
-    if (res && res.error) {
-      setStatus(res.error);
-      isCurrentlyScraping = false;
-      await browser.storage.local.set({ isScraping: false });
-      updateUIState();
-    }
-  } catch (err) {
-    setStatus("Please refresh (F5) the MangaDex tab and try again.");
-    isCurrentlyScraping = false;
-    await browser.storage.local.set({ isScraping: false });
-    updateUIState();
+    if (res?.error) await failScrapingState(res.error);
+  } catch {
+    await failScrapingState("Please refresh (F5) the MangaDex tab and try again.");
   }
 }
 

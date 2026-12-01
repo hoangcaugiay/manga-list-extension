@@ -179,6 +179,51 @@ body::-webkit-scrollbar-thumb,
   margin-bottom: 8px;
 }
 
+.session-warn-icon {
+  margin-right: 4px;
+  margin-top: -1px;
+}
+
+.ui-icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  object-fit: contain;
+  pointer-events: none;
+  filter: brightness(0) invert(0.9);
+}
+
+body:not(.dark) .ui-icon {
+  filter: brightness(0) invert(0.2);
+}
+
+body .btn-modal-sync .ui-icon {
+  filter: brightness(0) invert(1);
+}
+
+.session-warn-icon {
+  filter: invert(75%) sepia(66%) saturate(674%) hue-rotate(356deg) brightness(101%) contrast(97%) !important;
+}
+
+.btn-import .ui-icon {
+  filter: invert(53%) sepia(87%) saturate(2256%) hue-rotate(349deg) brightness(101%) contrast(101%);
+}
+
+.btn-sync-header .ui-icon {
+  filter: invert(63%) sepia(57%) saturate(479%) hue-rotate(107deg) brightness(93%) contrast(92%);
+}
+
+.btn-icon-del .ui-icon {
+  filter: invert(64%) sepia(47%) saturate(4207%) hue-rotate(324deg) brightness(99%) contrast(96%);
+}
+
+.ui-icon-12 { width: 12px; height: 12px; }
+.ui-icon-13 { width: 13px; height: 13px; }
+.ui-icon-14 { width: 14px; height: 14px; }
+.ui-icon-16 { width: 16px; height: 16px; }
+
 .header-title {
   display: flex;
   align-items: center;
@@ -212,7 +257,8 @@ body::-webkit-scrollbar-thumb,
   transition: all 0.15s ease;
 }
 
-.theme-toggle-btn svg {
+.theme-toggle-btn svg,
+.theme-toggle-btn .ui-icon {
   display: block;
   width: 16px;
   height: 16px;
@@ -772,10 +818,10 @@ button:disabled:active {
   transition: all 80ms ease-out;
 }
 
-.btn-export svg {
+.btn-export svg,
+.btn-export .ui-icon {
   width: 14px;
   height: 14px;
-  fill: currentColor;
   opacity: 0.8;
 }
 
@@ -815,9 +861,11 @@ button:disabled:active {
   transition: all 80ms ease-out;
 }
 
-.btn-open-library svg {
+.btn-open-library svg,
+.btn-open-library .ui-icon {
+  color: var(--text-muted);
   stroke: var(--text-muted);
-  transition: stroke 80ms ease-out;
+  transition: color 80ms ease-out, stroke 80ms ease-out;
 }
 
 .btn-open-library:hover {
@@ -826,7 +874,9 @@ button:disabled:active {
   color: var(--text);
 }
 
-.btn-open-library:hover svg {
+.btn-open-library:hover svg,
+.btn-open-library:hover .ui-icon {
+  color: var(--text);
   stroke: var(--text);
 }
 
@@ -949,6 +999,7 @@ button:disabled:active {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
 }
 
 .btn-modal-sync {

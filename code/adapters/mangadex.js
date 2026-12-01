@@ -1,7 +1,7 @@
-// code/adapters/mangadex.js - MangaDex Scraper Adapter (Fast Mode & Markdown/TXT Support)
 if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") {
   globalThis.browser = globalThis.chrome;
 }
+
 const MangaDexAdapter = {
   name: "MangaDex",
   stopRequested: false,
@@ -14,30 +14,23 @@ const MangaDexAdapter = {
     const tokenInfo = this.findTokenInData();
     if (!tokenInfo) return null;
 
-    // 1. Try reading directly from OIDC profile in localStorage / sessionStorage
     if (tokenInfo.data) {
       const p = tokenInfo.data.profile || tokenInfo.data.user || tokenInfo.data;
-      if (p.preferred_username) return p.preferred_username;
-      if (p.username) return p.username;
-      if (p.email) return p.email;
-      if (p.name) return p.name;
+      const profileUser = p.preferred_username || p.username || p.email || p.name;
+      if (profileUser) return profileUser;
     }
 
-    // 2. Fallback: fetch from /user/me API
     const token = await this.getAccessToken();
     if (token) {
       try {
         const res = await this.authFetch("https://api.mangadex.org/user/me", token);
         if (res.ok) {
           const json = await res.json();
-          if (json.data?.attributes?.username) {
-            return json.data.attributes.username;
-          }
+          if (json.data?.attributes?.username) return json.data.attributes.username;
         }
-      } catch (e) {}
+      } catch {}
     }
 
-    // 3. Token exists and valid, but username field not parsed
     return "Active (Logged In)";
   },
 
@@ -45,39 +38,44 @@ const MangaDexAdapter = {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch(url, { ...options, signal: controller.signal });
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
       clearTimeout(timer);
-      return response;
-    } catch (err) {
-      clearTimeout(timer);
-      throw err;
     }
   },
 
   findTokenInData() {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      try {
-        const val = localStorage.getItem(key);
-        if (val && (val.includes("access_token") || key.includes("oidc") || key.includes("token") || key.includes("auth"))) {
+    const scanStorage = (storage, source, allowTokenFallback) => {
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        try {
+          const val = storage.getItem(key);
+          if (!val || (!val.includes("access_token") && !key.includes("oidc") && !key.includes("token") && !key.includes("auth"))) {
+            continue;
+          }
           const parsed = JSON.parse(val);
-          if (parsed.access_token) return { token: parsed.access_token, key, source: "localStorage", data: parsed };
-          if (parsed.token) return { token: parsed.token, key, source: "localStorage", data: parsed };
-        }
-      } catch (e) {}
-    }
+          if (parsed.access_token) return { token: parsed.access_token, key, source, data: parsed };
+          if (allowTokenFallback && parsed.token) return { token: parsed.token, key, source, data: parsed };
+        } catch {}
+      }
+      return null;
+    };
 
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const key = sessionStorage.key(i);
-      try {
-        const val = sessionStorage.getItem(key);
-        if (val && (val.includes("access_token") || key.includes("oidc") || key.includes("token") || key.includes("auth"))) {
-          const parsed = JSON.parse(val);
-          if (parsed.access_token) return { token: parsed.access_token, key, source: "sessionStorage", data: parsed };
+    return scanStorage(localStorage, "localStorage", true)
+      || scanStorage(sessionStorage, "sessionStorage", false);
+  },
+
+  async cacheAuthToken(data) {
+    if (!data?.access_token) return;
+    try {
+      await browser.storage.local.set({
+        mdAuthCache: {
+          access_token: data.access_token,
+          refresh_token: data.refresh_token || "",
+          expires_at: data.expires_at || 0
         }
-      } catch (e) {}
-    }
-    return null;
+      });
+    } catch {}
   },
 
   async getAccessToken() {
@@ -87,13 +85,12 @@ const MangaDexAdapter = {
     const { token, data, key, source } = tokenInfo;
     const now = Math.floor(Date.now() / 1000);
 
-    if (data && data.expires_at && now >= data.expires_at - 60) {
-      if (data.refresh_token) {
-        console.log("[MangaScraper] Token expiring soon, refreshing...");
-        const refreshed = await this.refreshAccessToken(data.refresh_token, key, data, source);
-        if (refreshed) return refreshed;
-      }
+    if (data?.expires_at && now >= data.expires_at - 60 && data.refresh_token) {
+      console.log("[MangaScraper] Token expiring soon, refreshing...");
+      const refreshed = await this.refreshAccessToken(data.refresh_token, key, data, source);
+      if (refreshed) return refreshed;
     }
+    await this.cacheAuthToken(data);
     return token;
   },
 
@@ -119,34 +116,25 @@ const MangaDexAdapter = {
       if (newTokens.refresh_token) data.refresh_token = newTokens.refresh_token;
       data.expires_at = Math.floor(Date.now() / 1000) + (newTokens.expires_in || 900);
 
-      if (source === "localStorage") {
-        localStorage.setItem(key, JSON.stringify(data));
-      } else {
-        sessionStorage.setItem(key, JSON.stringify(data));
-      }
+      const targetStorage = source === "localStorage" ? localStorage : sessionStorage;
+      targetStorage.setItem(key, JSON.stringify(data));
+      await this.cacheAuthToken(data);
       return newTokens.access_token;
-    } catch (err) {
+    } catch {
       return null;
     }
   },
 
   async authFetch(url, currentToken, options = {}, retryCount = 0) {
-    let reqOptions = {};
-    let retry = 0;
-    if (typeof options === "number") {
-      retry = options;
-    } else if (options && typeof options === "object") {
-      reqOptions = options;
-      retry = retryCount || 0;
-    }
+    const isRetryNum = typeof options === "number";
+    const reqOptions = !isRetryNum && options && typeof options === "object" ? options : {};
+    const retry = isRetryNum ? options : (retryCount || 0);
 
     const headers = { "Content-Type": "application/json", ...(reqOptions.headers || {}) };
-    if (currentToken) {
-      headers["Authorization"] = `Bearer ${currentToken}`;
-    }
+    if (currentToken) headers["Authorization"] = `Bearer ${currentToken}`;
 
     try {
-      let res = await this.fetchWithTimeout(url, { ...reqOptions, headers, credentials: "include" }, 6000);
+      const res = await this.fetchWithTimeout(url, { ...reqOptions, headers, credentials: "include" }, 6000);
 
       if (res.status === 429 && retry < 2) {
         console.warn("[MangaScraper] 429 Rate Limit encountered, waiting 2.5s...");
@@ -156,12 +144,9 @@ const MangaDexAdapter = {
 
       if ((res.status === 401 || res.status === 403) && retry === 0) {
         const tokenInfo = this.findTokenInData();
-        if (tokenInfo && tokenInfo.data?.refresh_token) {
+        if (tokenInfo?.data?.refresh_token) {
           const newToken = await this.refreshAccessToken(tokenInfo.data.refresh_token, tokenInfo.key, tokenInfo.data, tokenInfo.source);
-          if (newToken) {
-            headers["Authorization"] = `Bearer ${newToken}`;
-            return this.authFetch(url, newToken, reqOptions, 1);
-          }
+          if (newToken) return this.authFetch(url, newToken, reqOptions, 1);
         }
       }
 
@@ -179,21 +164,170 @@ const MangaDexAdapter = {
     return new Promise(resolve => setTimeout(resolve, ms));
   },
 
-  parseLinks(linksObj, mangaId) {
-    const urls = [];
-    if (!linksObj) return urls;
-    if (linksObj.mal) urls.push(`https://myanimelist.net/manga/${linksObj.mal}`);
-    if (linksObj.al) urls.push(`https://anilist.co/manga/${linksObj.al}`);
-    if (linksObj.mu) urls.push(`https://mangaupdates.com/series/${linksObj.mu}`);
-    if (linksObj.ap) urls.push(`https://www.anime-planet.com/manga/${linksObj.ap}`);
-    if (linksObj.kt) urls.push(`https://kitsu.app/manga/${linksObj.kt}`);
-    return urls;
+  parseLinks(linksObj) {
+    if (!linksObj) return [];
+    const prefixes = [
+      ["mal", "https://myanimelist.net/manga/"],
+      ["al", "https://anilist.co/manga/"],
+      ["mu", "https://mangaupdates.com/series/"],
+      ["ap", "https://www.anime-planet.com/manga/"],
+      ["kt", "https://kitsu.app/manga/"]
+    ];
+    return prefixes
+      .filter(([key]) => Boolean(linksObj[key]))
+      .map(([key, prefix]) => `${prefix}${linksObj[key]}`);
+  },
+
+  pickHigherChapter(curr, next) {
+    if (!curr) return next;
+    const currHasNum = !isNaN(curr.num);
+    const nextHasNum = !isNaN(next.num);
+    if (nextHasNum && currHasNum) {
+      if (next.num !== curr.num) return next.num > curr.num ? next : curr;
+      return (next.ts || "") > (curr.ts || "") ? next : curr;
+    }
+    if (nextHasNum !== currHasNum) return nextHasNum ? next : curr;
+    return (next.ts || "") > (curr.ts || "") ? next : curr;
+  },
+
+  summarizeReadChapters(readIds, chapterMetaMap) {
+    const bestByLang = {};
+    for (const chId of readIds) {
+      const meta = chapterMetaMap.get(chId);
+      if (!meta) continue;
+      const lang = meta.lang || "unknown";
+      bestByLang[lang] = this.pickHigherChapter(bestByLang[lang], meta);
+    }
+
+    const readChaptersByLanguage = {};
+    let bestOverall = null;
+    for (const [lang, entry] of Object.entries(bestByLang)) {
+      readChaptersByLanguage[lang] = entry.label;
+      bestOverall = this.pickHigherChapter(bestOverall, entry);
+    }
+
+    return {
+      readCount: readIds.length,
+      readChaptersByLanguage,
+      lastReadChapter: readIds.length === 0
+        ? "Unread"
+        : (bestOverall ? bestOverall.label : `Read (${readIds.length} ch.)`)
+    };
+  },
+
+  async fetchBatchReadMarkers(mangaItems, existingMap, onProgress) {
+    const summaryMap = new Map();
+    const initialToken = await this.getAccessToken();
+    if (!initialToken || !mangaItems.length) return summaryMap;
+
+    const readIdsByManga = new Map();
+    const unmappedChapIds = [];
+    const mangaChunkSize = 80;
+
+    for (let i = 0; i < mangaItems.length; i += mangaChunkSize) {
+      if (this.stopRequested) break;
+      const chunk = mangaItems.slice(i, i + mangaChunkSize);
+      const idsQuery = chunk.map(m => `ids[]=${encodeURIComponent(m.id)}`).join("&");
+      const token = await this.getAccessToken();
+
+      try {
+        const res = await this.authFetch(`https://api.mangadex.org/manga/read?grouped=true&${idsQuery}`, token);
+        if (res?.status === 401 || res?.status === 403) break;
+        if (res?.ok) {
+          const json = await res.json();
+          if (Array.isArray(json.data)) {
+            unmappedChapIds.push(...json.data);
+          } else if (json.data && typeof json.data === "object") {
+            for (const m of chunk) {
+              const ids = Array.isArray(json.data[m.id]) ? json.data[m.id] : [];
+              readIdsByManga.set(m.id, ids);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("[MangaScraper] Read markers batch error:", e);
+      }
+
+      const done = Math.min(i + mangaChunkSize, mangaItems.length);
+      onProgress(`Checking read history (${done}/${mangaItems.length})...`);
+      await this.delay(180);
+    }
+
+    const chapIdsToResolve = new Set(unmappedChapIds);
+    for (const m of mangaItems) {
+      if (!readIdsByManga.has(m.id)) continue;
+      const readIds = readIdsByManga.get(m.id);
+      if (readIds.length === 0) {
+        summaryMap.set(m.id, { readCount: 0, readChaptersByLanguage: {}, lastReadChapter: "Unread" });
+        continue;
+      }
+
+      const prev = existingMap.get(m.id);
+      const hasCachedByLang = prev?.readChaptersByLanguage && Object.keys(prev.readChaptersByLanguage).length > 0;
+      const hasExactLabel = prev?.lastReadChapter && prev.lastReadChapter !== "Unread" && !/^Read \(\d+/i.test(prev.lastReadChapter);
+      if (prev?.readCount === readIds.length && hasCachedByLang && hasExactLabel) {
+        summaryMap.set(m.id, {
+          readCount: prev.readCount,
+          readChaptersByLanguage: prev.readChaptersByLanguage,
+          lastReadChapter: prev.lastReadChapter
+        });
+        continue;
+      }
+
+      readIds.forEach(chId => chapIdsToResolve.add(chId));
+    }
+
+    const chapterMetaMap = new Map();
+    const resolveList = Array.from(chapIdsToResolve);
+    const ratingsQuery = "contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic";
+
+    for (let i = 0; i < resolveList.length; i += 100) {
+      if (this.stopRequested) break;
+      const chunk = resolveList.slice(i, i + 100);
+      const idsQuery = chunk.map(id => `ids[]=${encodeURIComponent(id)}`).join("&");
+      try {
+        const res = await this.fetchWithTimeout(`https://api.mangadex.org/chapter?limit=100&${ratingsQuery}&${idsQuery}`, {}, 6000);
+        if (res.ok) {
+          const json = await res.json();
+          for (const ch of (json.data || [])) {
+            const chAttr = ch.attributes || {};
+            const rawChap = chAttr.chapter !== null && chAttr.chapter !== undefined ? String(chAttr.chapter).trim() : "";
+            const label = rawChap || chAttr.title?.trim() || "Oneshot";
+            const parsedNum = rawChap !== "" ? parseFloat(rawChap) : NaN;
+            const ts = chAttr.readableAt || chAttr.publishAt || chAttr.createdAt || "";
+            const lang = chAttr.translatedLanguage || "unknown";
+            const mangaId = ch.relationships?.find(r => r.type === "manga")?.id || "";
+            chapterMetaMap.set(ch.id, { label, num: parsedNum, lang, ts, mangaId });
+
+            if (unmappedChapIds.length > 0 && mangaId) {
+              const list = readIdsByManga.get(mangaId) || [];
+              if (!list.includes(ch.id)) list.push(ch.id);
+              readIdsByManga.set(mangaId, list);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("[MangaScraper] Read chapter detail batch error:", e);
+      }
+
+      const done = Math.min(i + 100, resolveList.length);
+      onProgress(`Resolving read chapter details (${done}/${resolveList.length})...`);
+      await this.delay(180);
+    }
+
+    for (const [mId, readIds] of readIdsByManga.entries()) {
+      if (!summaryMap.has(mId)) {
+        summaryMap.set(mId, this.summarizeReadChapters(readIds, chapterMetaMap));
+      }
+    }
+
+    return summaryMap;
   },
 
   async scrapeLibrary(onProgress, options = {}) {
     this.stopRequested = false;
     const fetchDetails = options.fetchDetails !== false;
-    let token = await this.getAccessToken();
+    const token = await this.getAccessToken();
 
     onProgress("Loading reading statuses (Reading, On-Hold, Completed...)...");
     const statusMap = {};
@@ -215,7 +349,7 @@ const MangaDexAdapter = {
     const cachedList = storageRes[storageKey] || storageRes.mangaList || [];
     const existingMap = new Map();
     for (const item of cachedList) {
-      if (item && item.id) existingMap.set(item.id, item);
+      if (item?.id) existingMap.set(item.id, item);
     }
 
     onProgress(`Loading catalog (Saved in cache: ${existingMap.size} manga)...`);
@@ -224,7 +358,6 @@ const MangaDexAdapter = {
     let allManga = [];
     let totalFollows = 0;
 
-    // 1. Fetch followed manga
     try {
       do {
         if (this.stopRequested) {
@@ -246,10 +379,8 @@ const MangaDexAdapter = {
       console.warn("Could not load /user/follows/manga:", followErr);
     }
 
-    // 2. Fetch remaining manga from Library reading statuses (Reading, Completed, On-Hold, etc.)
     const loadedIds = new Set(allManga.map(m => m.id));
-    const statusIds = Object.keys(statusMap);
-    const missingIds = statusIds.filter(id => !loadedIds.has(id));
+    const missingIds = Object.keys(statusMap).filter(id => !loadedIds.has(id));
 
     if (missingIds.length > 0) {
       const totalExpected = allManga.length + missingIds.length;
@@ -263,13 +394,12 @@ const MangaDexAdapter = {
 
         const chunk = missingIds.slice(i, i + 100);
         const idsQuery = chunk.map(id => `ids[]=${encodeURIComponent(id)}`).join("&");
+        const ratingsQuery = "contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic";
         try {
-          const res = await this.authFetch(`https://api.mangadex.org/manga?limit=100&${idsQuery}`, token);
+          const res = await this.authFetch(`https://api.mangadex.org/manga?limit=100&${ratingsQuery}&${idsQuery}`, token);
           if (res.ok) {
             const json = await res.json();
-            if (Array.isArray(json.data)) {
-              allManga = allManga.concat(json.data);
-            }
+            if (Array.isArray(json.data)) allManga = allManga.concat(json.data);
           }
         } catch (batchErr) {
           console.warn("Batch fetch error:", batchErr);
@@ -285,160 +415,114 @@ const MangaDexAdapter = {
       return [];
     }
 
-    // Fast Mode: No chapter details
-    if (!fetchDetails) {
-      onProgress(`Fast Mode: Compiling ${allManga.length} manga titles & links...`);
-      const result = allManga.map(item => {
-        const id = item.id;
-        const attr = item.attributes || {};
-        const titleObj = attr.title || {};
-        const altTitles = Array.isArray(attr.altTitles) ? attr.altTitles : [];
-
-        let titleJp = titleObj.ja || "";
-        if (!titleJp) {
-          for (const alt of altTitles) {
-            if (alt && alt.ja) { titleJp = alt.ja; break; }
+    const chapterInfoMap = new Map();
+    const latestChapIds = Array.from(new Set(
+      allManga.map(m => m.attributes?.latestUploadedChapter).filter(Boolean)
+    ));
+    for (let i = 0; i < latestChapIds.length; i += 100) {
+      if (this.stopRequested) break;
+      const chunk = latestChapIds.slice(i, i + 100);
+      const idsQuery = chunk.map(id => `ids[]=${encodeURIComponent(id)}`).join("&");
+      try {
+        const res = await this.fetchWithTimeout(`https://api.mangadex.org/chapter?limit=100&${idsQuery}`, {}, 5000);
+        if (res.ok) {
+          const json = await res.json();
+          for (const ch of (json.data || [])) {
+            const chAttr = ch.attributes || {};
+            const ts = chAttr.readableAt || chAttr.publishAt || chAttr.createdAt || "";
+            const label = chAttr.chapter || chAttr.title || "Oneshot";
+            chapterInfoMap.set(ch.id, { ts, label });
           }
         }
-        if (!titleJp) titleJp = titleObj["ja-ro"] || "";
-
-        let titleEn = titleObj.en || "";
-        if (!titleEn) {
-          for (const alt of altTitles) {
-            if (alt && alt.en) { titleEn = alt.en; break; }
-          }
-        }
-        if (!titleEn) titleEn = Object.values(titleObj)[0] || "";
-
-        const status = statusMap[id] || "reading";
-        const externalLinks = this.parseLinks(attr.links, id);
-
-        return {
-          id,
-          titleJp,
-          titleEn,
-          totalChapters: attr.lastChapter || "Unknown",
-          lastReadChapter: "Unread",
-          status,
-          externalLinks,
-          url: `https://mangadex.org/title/${id}`
-        };
-      });
-
-      await browser.storage.local.set({ [storageKey]: result, mangaList: result });
-      return result;
+      } catch {}
+      onProgress(`Loading latest chapter dates (${Math.min(i + 100, latestChapIds.length)}/${latestChapIds.length})...`);
+      await this.delay(180);
     }
 
-    // Detailed Mode
-    onProgress(`Total ${allManga.length} manga (Cached: ${existingMap.size})... Fetching details`);
-
-    const result = [];
-    let newItemsCount = 0;
-
-    for (let i = 0; i < allManga.length; i++) {
-      if (this.stopRequested) {
-        onProgress(`Stopped! Currently saved ${result.length}/${allManga.length} manga.`);
-        await browser.storage.local.set({ [storageKey]: result, mangaList: result, isScraping: false });
-        return result;
-      }
-
-      const item = allManga[i];
-      const id = item.id;
-
-      if (existingMap.has(id)) {
-        const existingItem = existingMap.get(id);
-        if (!existingItem.status) existingItem.status = statusMap[id] || "reading";
-        if (!existingItem.externalLinks) existingItem.externalLinks = this.parseLinks(item.attributes?.links, id);
-        result.push(existingItem);
-
-        if (i % 20 === 0 || i === allManga.length - 1) {
-          onProgress(`[Cached - Skipped] (${i + 1}/${allManga.length}): ${result.length} manga ready`);
+    const extractAllTitles = (attr) => {
+      const seen = new Set();
+      const list = [];
+      const pushTitle = (val) => {
+        if (typeof val !== "string") return;
+        const clean = val.trim();
+        if (clean && !seen.has(clean)) {
+          seen.add(clean);
+          list.push(clean);
         }
-        continue;
+      };
+      Object.values(attr.title || {}).forEach(pushTitle);
+      if (Array.isArray(attr.altTitles)) {
+        for (const altObj of attr.altTitles) {
+          if (typeof altObj === "string") pushTitle(altObj);
+          else if (altObj && typeof altObj === "object") Object.values(altObj).forEach(pushTitle);
+        }
       }
+      return list;
+    };
 
+    const readSummaryMap = this.stopRequested
+      ? new Map()
+      : await this.fetchBatchReadMarkers(allManga, existingMap, onProgress);
+
+    const buildItem = (item) => {
+      const id = item.id;
       const attr = item.attributes || {};
       const titleObj = attr.title || {};
       const altTitles = Array.isArray(attr.altTitles) ? attr.altTitles : [];
 
-      let titleJp = titleObj.ja || "";
-      if (!titleJp) {
-        for (const alt of altTitles) {
-          if (alt && alt.ja) { titleJp = alt.ja; break; }
-        }
-      }
-      if (!titleJp) titleJp = titleObj["ja-ro"] || "";
+      const titleJp = titleObj.ja || altTitles.find(a => a?.ja)?.ja || titleObj["ja-ro"] || "";
+      const titleEn = titleObj.en || altTitles.find(a => a?.en)?.en || Object.values(titleObj)[0] || "";
+      const chapInfo = attr.latestUploadedChapter ? chapterInfoMap.get(attr.latestUploadedChapter) : null;
+      const readSummary = readSummaryMap.get(id);
 
-      let titleEn = titleObj.en || "";
-      if (!titleEn) {
-        for (const alt of altTitles) {
-          if (alt && alt.en) { titleEn = alt.en; break; }
-        }
-      }
-      if (!titleEn) titleEn = Object.values(titleObj)[0] || "";
-
-      const totalChapters = attr.lastChapter || "Unknown";
-      let lastReadChapter = "Unread";
-
-      try {
-        const readRes = await this.authFetch(`https://api.mangadex.org/manga/${id}/read`, token);
-        if (readRes && readRes.ok) {
-          const readJson = await readRes.json();
-          const readChapterIds = readJson.data || [];
-
-          if (readChapterIds.length > 0) {
-            lastReadChapter = `Read (${readChapterIds.length} ch.)`;
-
-            try {
-              await this.delay(120);
-              const aggRes = await this.fetchWithTimeout(`https://api.mangadex.org/manga/${id}/aggregate`, {}, 3000);
-              if (aggRes.ok) {
-                const aggJson = await aggRes.json();
-                const readSet = new Set(readChapterIds);
-                let maxChap = -1;
-
-                const volumes = aggJson.volumes || {};
-                for (const volKey of Object.keys(volumes)) {
-                  const chapters = volumes[volKey].chapters || {};
-                  for (const chapKey of Object.keys(chapters)) {
-                    const chapInfo = chapters[chapKey];
-                    const isRead = readSet.has(chapInfo.id) || (chapInfo.others && chapInfo.others.some(oId => readSet.has(oId)));
-                    if (isRead) {
-                      const num = parseFloat(chapKey);
-                      if (!isNaN(num) && num > maxChap) maxChap = num;
-                    }
-                  }
-                }
-                if (maxChap >= 0) lastReadChapter = String(maxChap);
-              }
-            } catch (aggErr) {}
-          }
-        }
-      } catch (readErr) {}
-
-      const newItem = {
+      return {
         id,
         titleJp,
         titleEn,
-        totalChapters,
-        lastReadChapter,
+        altTitles: extractAllTitles(attr),
+        totalChapters: attr.lastChapter || chapInfo?.label || "Unknown",
+        lastReadChapter: readSummary ? readSummary.lastReadChapter : "Unread",
+        readChaptersByLanguage: readSummary ? readSummary.readChaptersByLanguage : {},
+        readCount: readSummary ? readSummary.readCount : 0,
         status: statusMap[id] || "reading",
         externalLinks: this.parseLinks(attr.links, id),
-        url: `https://mangadex.org/title/${id}`
+        url: `https://mangadex.org/title/${id}`,
+        createdAt: attr.createdAt || "",
+        updatedAt: attr.updatedAt || "",
+        latestChapterUpdatedAt: chapInfo?.ts || "",
+        addedAt: new Date().toISOString()
       };
+    };
 
-      result.push(newItem);
-      existingMap.set(id, newItem);
-      newItemsCount++;
+    // Preserve cached fields (coverUrl, latestChaptersByLanguage, availableLanguages, addedAt)
+    const mergeWithCached = (prev, fresh, hasReadSync) => {
+      if (!prev) return fresh;
+      const useFreshRead = hasReadSync && (fresh.readCount > 0 || !prev.manualRead);
+      return {
+        ...prev,
+        ...fresh,
+        titleJp: fresh.titleJp || prev.titleJp || "",
+        titleEn: fresh.titleEn || prev.titleEn || "",
+        altTitles: fresh.altTitles?.length ? fresh.altTitles : (prev.altTitles || []),
+        totalChapters: fresh.totalChapters !== "Unknown" ? fresh.totalChapters : (prev.totalChapters || "Unknown"),
+        lastReadChapter: useFreshRead
+          ? (fresh.readCount > 0 ? fresh.lastReadChapter : "Unread")
+          : ((prev.lastReadChapter && prev.lastReadChapter !== "Unread") ? prev.lastReadChapter : fresh.lastReadChapter),
+        readChaptersByLanguage: useFreshRead
+          ? fresh.readChaptersByLanguage
+          : (prev.readChaptersByLanguage || fresh.readChaptersByLanguage || {}),
+        readCount: useFreshRead ? fresh.readCount : (prev.readCount || 0),
+        manualRead: useFreshRead && fresh.readCount > 0 ? false : Boolean(prev.manualRead),
+        externalLinks: fresh.externalLinks.length > 0 ? fresh.externalLinks : (prev.externalLinks || []),
+        createdAt: fresh.createdAt || prev.createdAt || "",
+        updatedAt: fresh.updatedAt || prev.updatedAt || "",
+        latestChapterUpdatedAt: fresh.latestChapterUpdatedAt || prev.latestChapterUpdatedAt || "",
+        addedAt: prev.addedAt || fresh.addedAt
+      };
+    };
 
-      if (newItemsCount % 15 === 0 || i === allManga.length - 1) {
-        await browser.storage.local.set({ [storageKey]: result, mangaList: result });
-      }
-
-      onProgress(`Processing (${i + 1}/${allManga.length}): ${titleEn || titleJp}`);
-      await this.delay(200);
-    }
-
+    onProgress(`${fetchDetails ? "Compiling" : "Fast Mode: Compiling"} ${allManga.length} manga titles, links & read progress...`);
+    const result = allManga.map(item => mergeWithCached(existingMap.get(item.id), buildItem(item), readSummaryMap.has(item.id)));
     await browser.storage.local.set({ [storageKey]: result, mangaList: result });
     return result;
   },
@@ -454,12 +538,11 @@ const MangaDexAdapter = {
     const statusMap = {};
     try {
       const statusRes = await this.authFetch("https://api.mangadex.org/manga/status", token);
-      if (statusRes.ok) {
-        const json = await statusRes.json();
-        Object.assign(statusMap, json.statuses || {});
-      } else {
+      if (!statusRes.ok) {
         throw new Error(`Failed to read current library: HTTP ${statusRes.status}`);
       }
+      const json = await statusRes.json();
+      Object.assign(statusMap, json.statuses || {});
     } catch (e) {
       throw new Error("Could not access MangaDex library: " + e.message);
     }
@@ -471,6 +554,26 @@ const MangaDexAdapter = {
     let skippedCount = 0;
     let failedCount = 0;
     const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+    const resolveMangaId = async (item) => {
+      if (item.id && uuidRegex.test(item.id)) return item.id;
+      const urlMatch = item.url?.match(/\/title\/([0-9a-fA-F-]{36})/);
+      if (urlMatch) return urlMatch[1];
+
+      const query = item.titleEn || item.titleJp;
+      if (!query) return "";
+
+      let resolved = "";
+      try {
+        const searchRes = await this.fetchWithTimeout(`https://api.mangadex.org/manga?limit=1&title=${encodeURIComponent(query)}`, {}, 4000);
+        if (searchRes.ok) {
+          const searchJson = await searchRes.json();
+          resolved = searchJson.data?.[0]?.id || "";
+        }
+      } catch {}
+      await this.delay(150);
+      return resolved;
+    };
 
     for (let i = startIndex; i < mangaList.length; i++) {
       if (this.stopRequested) {
@@ -485,30 +588,7 @@ const MangaDexAdapter = {
 
       const item = mangaList[i];
       const title = item.titleEn || item.titleJp || `Manga #${i + 1}`;
-
-      // 1. Resolve UUID
-      let mangaId = "";
-      if (item.id && uuidRegex.test(item.id)) {
-        mangaId = item.id;
-      } else if (item.url) {
-        const match = item.url.match(/\/title\/([0-9a-fA-F-]{36})/);
-        if (match) mangaId = match[1];
-      }
-
-      // If no UUID yet, try searching MangaDex by title
-      if (!mangaId && (item.titleEn || item.titleJp)) {
-        const query = item.titleEn || item.titleJp;
-        try {
-          const searchRes = await this.fetchWithTimeout(`https://api.mangadex.org/manga?limit=1&title=${encodeURIComponent(query)}`, {}, 4000);
-          if (searchRes.ok) {
-            const searchJson = await searchRes.json();
-            if (searchJson.data && searchJson.data[0] && searchJson.data[0].id) {
-              mangaId = searchJson.data[0].id;
-            }
-          }
-        } catch (searchErr) {}
-        await this.delay(150);
-      }
+      const mangaId = await resolveMangaId(item);
 
       if (!mangaId) {
         failedCount++;
@@ -516,7 +596,6 @@ const MangaDexAdapter = {
         continue;
       }
 
-      // 2. Check if already followed / in library -> SKIP!
       if (statusMap[mangaId]) {
         skippedCount++;
         if (skippedCount % 5 === 0 || i === mangaList.length - 1) {
@@ -525,7 +604,6 @@ const MangaDexAdapter = {
         continue;
       }
 
-      // 3. Add to MangaDex library with Watchdog Timeout & Auto-Recovery
       const targetStatus = item.status || "reading";
       onProgress(`[Adding ${addedCount + 1}] (${i + 1}/${mangaList.length}): ${title} -> ${targetStatus}`);
 
@@ -535,11 +613,10 @@ const MangaDexAdapter = {
 
       while (!itemSuccess && attempts < maxAttempts && !this.stopRequested) {
         attempts++;
+        let watchdogTimer;
 
         try {
-          // Hard watchdog timeout: 7000ms max per attempt to prevent infinite hangs
           const singleAttempt = async () => {
-            // Periodic token renewal
             if (i > 0 && i % 25 === 0) {
               const freshToken = await this.getAccessToken();
               if (freshToken) token = freshToken;
@@ -550,7 +627,6 @@ const MangaDexAdapter = {
               body: JSON.stringify({ status: targetStatus })
             });
 
-            // Handle 429 Rate Limit
             if (statusRes.status === 429) {
               const retryAfter = parseInt(statusRes.headers?.get("Retry-After") || "5", 10);
               const waitMs = Math.min(Math.max(retryAfter, 4), 30) * 1000;
@@ -559,9 +635,8 @@ const MangaDexAdapter = {
               throw new Error("HTTP 429 Rate Limited");
             }
 
-            // Handle 401 Session Expiry
             if (statusRes.status === 401 || statusRes.status === 403) {
-              onProgress(`[Session Refresh] Renewing access token...`);
+              onProgress("[Session Refresh] Renewing access token...");
               const freshToken = await this.getAccessToken();
               if (freshToken) token = freshToken;
               throw new Error("HTTP 401 Expired Token");
@@ -569,20 +644,22 @@ const MangaDexAdapter = {
 
             // Drain response body to prevent socket connection pool leaks
             await statusRes.text().catch(() => "");
+            if (!statusRes.ok) {
+              throw new Error(`HTTP ${statusRes.status}`);
+            }
 
             statusMap[mangaId] = targetStatus;
             addedCount++;
             itemSuccess = true;
           };
 
-          // Race against 7-second hard watchdog
+          // 7s hard watchdog prevents stalled network calls from hanging the loop
           await Promise.race([
             singleAttempt(),
-            new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("Timeout (network stalled)")), 7000)
-            )
+            new Promise((_, reject) => {
+              watchdogTimer = setTimeout(() => reject(new Error("Timeout (network stalled)")), 7000);
+            })
           ]);
-
         } catch (attemptErr) {
           if (this.stopRequested) break;
 
@@ -594,6 +671,8 @@ const MangaDexAdapter = {
             failedCount++;
             onProgress(`[Auto-Skipped] (${i + 1}/${mangaList.length}): ${title}`);
           }
+        } finally {
+          clearTimeout(watchdogTimer);
         }
       }
 

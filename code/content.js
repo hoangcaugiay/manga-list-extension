@@ -1,14 +1,15 @@
-// code/content.js - Adapter Orchestration & Extension Messaging
 if (typeof globalThis.browser === "undefined" && typeof globalThis.chrome !== "undefined") {
   globalThis.browser = globalThis.chrome;
 }
 
-const adapters = [
-  window.MangaDexAdapter
-].filter(Boolean);
+const adapters = [window.MangaDexAdapter].filter(Boolean);
 
 function getActiveAdapter() {
   return adapters.find(a => a.match(window.location.href));
+}
+
+function getIncognitoContext() {
+  return Boolean(browser.extension?.inIncognitoContext || globalThis.chrome?.extension?.inIncognitoContext);
 }
 
 (async function init() {
@@ -22,16 +23,14 @@ function getActiveAdapter() {
   if (!adapter) return;
 
   const { pendingLogin } = await browser.storage.local.get("pendingLogin");
-  if (pendingLogin && pendingLogin.username && pendingLogin.password) {
-    if (window.location.hostname.includes("auth.mangadex.org")) {
-      const res = await adapter.handleLogin(pendingLogin.username, pendingLogin.password);
-      if (res.status === "submitted") {
-        await browser.storage.local.remove("pendingLogin");
-        await browser.storage.local.set({
-          scrapeStatus: "Login submitted, awaiting redirect...",
-          pendingScrapeAfterLogin: true
-        });
-      }
+  if (pendingLogin?.username && pendingLogin?.password && window.location.hostname.includes("auth.mangadex.org")) {
+    const res = await adapter.handleLogin(pendingLogin.username, pendingLogin.password);
+    if (res.status === "submitted") {
+      await browser.storage.local.remove("pendingLogin");
+      await browser.storage.local.set({
+        scrapeStatus: "Login submitted, awaiting redirect...",
+        pendingScrapeAfterLogin: true
+      });
     }
   }
 
@@ -39,14 +38,11 @@ function getActiveAdapter() {
   if (pendingScrapeAfterLogin && window.location.hostname.includes("mangadex.org") && !window.location.hostname.includes("auth.")) {
     await browser.storage.local.remove("pendingScrapeAfterLogin");
     const { fetchDetails = true } = await browser.storage.local.get("fetchDetails");
-    setTimeout(() => {
-      runScrape(adapter, { fetchDetails });
-    }, 1500);
+    setTimeout(() => runScrape(adapter, { fetchDetails }), 1500);
     return;
   }
 
-  // Auto-resume sync if page was reloaded during active sync
-  const isIncognitoContext = Boolean(browser.extension?.inIncognitoContext || chrome?.extension?.inIncognitoContext);
+  const isIncognitoContext = getIncognitoContext();
   const { activeSyncItems, activeSyncIndex = 0, isScraping, syncIncognito } = await browser.storage.local.get([
     "activeSyncItems",
     "activeSyncIndex",
@@ -54,19 +50,16 @@ function getActiveAdapter() {
     "syncIncognito"
   ]);
 
-  // Strict Window Isolation: Only resume if the window mode (Incognito vs Main) matches the sync session!
+  // Resume only when window mode (Incognito vs Main) matches the active sync session
   if (isScraping && Array.isArray(activeSyncItems) && activeSyncItems.length > 0 && syncIncognito === isIncognitoContext) {
     console.log(`[MangaScraper] Page reloaded during sync in ${isIncognitoContext ? "Private" : "Main"} window. Resuming from item #${activeSyncIndex + 1}...`);
     ensureHUD();
     updateHUD(`Page reloaded. Resuming from (${activeSyncIndex + 1}/${activeSyncItems.length})...`, false);
-    setTimeout(() => {
-      runSyncToAccount(adapter, activeSyncItems, activeSyncIndex);
-    }, 1500);
+    setTimeout(() => runSyncToAccount(adapter, activeSyncItems, activeSyncIndex), 1500);
   }
 })();
 
-// Floating HUD Progress Widget & Browser Tab Title Tracker
-let originalTabTitle = document.title;
+const originalTabTitle = document.title;
 
 function ensureHUD() {
   let hud = document.getElementById("manga-scraper-hud");
@@ -90,9 +83,10 @@ function ensureHUD() {
       </div>
     `;
 
-    const style = document.createElement("style");
-    style.id = "manga-scraper-hud-style";
-    style.textContent = `
+    if (!document.getElementById("manga-scraper-hud-style")) {
+      const style = document.createElement("style");
+      style.id = "manga-scraper-hud-style";
+      style.textContent = `
       #manga-scraper-hud {
         position: fixed;
         bottom: 24px;
@@ -198,8 +192,6 @@ function ensureHUD() {
         50% { opacity: 0.4; transform: scale(0.85); }
       }
     `;
-
-    if (!document.getElementById("manga-scraper-hud-style")) {
       document.head.appendChild(style);
     }
     document.body.appendChild(hud);
@@ -227,18 +219,15 @@ function updateHUD(text, isDone = false) {
 
   if (textEl) textEl.textContent = text;
 
-  // Extract (X/Y) progress numbers if present
   const match = text.match(/\((\d+)\/(\d+)\)/);
   if (match) {
     const current = parseInt(match[1], 10);
     const total = parseInt(match[2], 10);
     const pct = Math.min(Math.round((current / total) * 100), 100);
     if (barEl) barEl.style.width = `${pct}%`;
-
-    // Update browser tab header: "(190/3325 - 6%) MangaDex"
     document.title = `(${current}/${total} - ${pct}%) MangaDex`;
-  } else {
-    if (barEl && !isDone && !barEl.style.width) barEl.style.width = "30%";
+  } else if (barEl && !isDone && !barEl.style.width) {
+    barEl.style.width = "30%";
   }
 
   if (isDone) {
@@ -250,73 +239,63 @@ function updateHUD(text, isDone = false) {
     }
     document.title = originalTabTitle || "MangaDex";
     setTimeout(() => {
-      if (hud) hud.style.display = "none";
+      hud.style.display = "none";
     }, 6000);
   }
 }
 
-async function runScrape(adapter, options = {}) {
-  const updateProgress = async (text) => {
-    console.log("[MangaScraper]", text);
+function createProgressUpdater(logPrefix) {
+  return async (text) => {
+    console.log(logPrefix, text);
     updateHUD(text, false);
     await browser.storage.local.set({ scrapeStatus: text, isScraping: true });
   };
+}
+
+async function runScrape(adapter, options = {}) {
+  const updateProgress = createProgressUpdater("[MangaScraper]");
 
   try {
     const list = await adapter.scrapeLibrary(updateProgress, options);
     const summary = `Completed! Saved ${list.length} manga in storage.`;
     updateHUD(summary, true);
-    const user = options.accountKey || options.username || "default";
+    const user = options.accountKey || (await adapter.getCurrentUser?.().catch(() => null)) || options.username || "default";
     const accountKey = String(user).trim().toLowerCase().replace(/[^a-z0-9_@.-]/g, "_");
-    const storageKey = `mangaList_${accountKey}`;
     await browser.storage.local.set({
-      [storageKey]: list,
+      [`mangaList_${accountKey}`]: list,
       mangaList: list,
       isScraping: false,
       scrapeStatus: summary
     });
   } catch (err) {
     console.error("[MangaScraper] Error:", err);
-    updateHUD("Error: " + err.message, true);
-    await browser.storage.local.set({
-      isScraping: false,
-      scrapeStatus: "Error: " + err.message
-    });
+    const status = "Error: " + err.message;
+    updateHUD(status, true);
+    await browser.storage.local.set({ isScraping: false, scrapeStatus: status });
   }
 }
 
 async function runSyncToAccount(adapter, items = [], startIndex = 0) {
-  const updateProgress = async (text) => {
-    console.log("[MangaScraper Sync]", text);
-    updateHUD(text, false);
-    await browser.storage.local.set({ scrapeStatus: text, isScraping: true });
-  };
-
-  const isIncognitoContext = Boolean(browser.extension?.inIncognitoContext || chrome?.extension?.inIncognitoContext);
+  const updateProgress = createProgressUpdater("[MangaScraper Sync]");
 
   try {
     await browser.storage.local.set({
       activeSyncItems: items,
       activeSyncIndex: startIndex,
       isScraping: true,
-      syncIncognito: isIncognitoContext
+      syncIncognito: getIncognitoContext()
     });
 
-    const summary = await adapter.syncToAccount(items, updateProgress, startIndex);
-    updateHUD(summary || "Sync completed!", true);
+    const summary = (await adapter.syncToAccount(items, updateProgress, startIndex)) || "Sync completed!";
+    updateHUD(summary, true);
     await browser.storage.local.remove(["activeSyncItems", "activeSyncIndex", "syncIncognito"]);
-    await browser.storage.local.set({
-      isScraping: false,
-      scrapeStatus: summary || "Sync completed!"
-    });
+    await browser.storage.local.set({ isScraping: false, scrapeStatus: summary });
   } catch (err) {
     console.error("[MangaScraper Sync] Error:", err);
-    updateHUD("Error during sync: " + err.message, true);
+    const status = "Error during sync: " + err.message;
+    updateHUD(status, true);
     await browser.storage.local.remove(["activeSyncItems", "activeSyncIndex", "syncIncognito"]);
-    await browser.storage.local.set({
-      isScraping: false,
-      scrapeStatus: "Error during sync: " + err.message
-    });
+    await browser.storage.local.set({ isScraping: false, scrapeStatus: status });
   }
 }
 
@@ -327,40 +306,54 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  if (message.action === "GET_CURRENT_USER") {
-    (async () => {
-      try {
-        const username = await adapter.getCurrentUser?.();
-        sendResponse({ username: username || null });
-      } catch (err) {
-        sendResponse({ username: null });
-      }
-    })();
-    return true; // Keep message channel open for async response
-  }
+  switch (message.action) {
+    case "GET_CURRENT_USER":
+      (async () => {
+        try {
+          const username = await adapter.getCurrentUser?.();
+          sendResponse({ username: username || null });
+        } catch {
+          sendResponse({ username: null });
+        }
+      })();
+      return true;
 
-  if (message.action === "STOP_SCRAPE") {
-    adapter.stopRequested = true;
-    browser.storage.local.remove(["activeSyncItems", "activeSyncIndex", "syncIncognito"]);
-    browser.storage.local.set({ isScraping: false, scrapeStatus: "Stopped by user." });
-    sendResponse({ success: true });
-    updateHUD("Stopped by user.", true);
-    return false;
-  }
+    case "GET_AUTH_TOKEN":
+      (async () => {
+        try {
+          const [token, username] = await Promise.all([
+            adapter.getAccessToken?.(),
+            adapter.getCurrentUser?.()
+          ]);
+          sendResponse({ token: token || null, username: username || null });
+        } catch {
+          sendResponse({ token: null, username: null });
+        }
+      })();
+      return true;
 
-  if (message.action === "START_SCRAPE") {
-    adapter.stopRequested = false;
-    const { fetchDetails = true, username = "", accountKey = "" } = message.payload || {};
-    runScrape(adapter, { fetchDetails, username, accountKey });
-    sendResponse({ success: true });
-    return false;
-  }
+    case "STOP_SCRAPE":
+      adapter.stopRequested = true;
+      browser.storage.local.remove(["activeSyncItems", "activeSyncIndex", "syncIncognito"]);
+      browser.storage.local.set({ isScraping: false, scrapeStatus: "Stopped by user." });
+      sendResponse({ success: true });
+      updateHUD("Stopped by user.", true);
+      return false;
 
-  if (message.action === "SYNC_TO_ACCOUNT") {
-    adapter.stopRequested = false;
-    const { items = [] } = message.payload || {};
-    runSyncToAccount(adapter, items);
-    sendResponse({ success: true });
-    return false;
+    case "START_SCRAPE": {
+      adapter.stopRequested = false;
+      const { fetchDetails = true, username = "", accountKey = "" } = message.payload || {};
+      runScrape(adapter, { fetchDetails, username, accountKey });
+      sendResponse({ success: true });
+      return false;
+    }
+
+    case "SYNC_TO_ACCOUNT": {
+      adapter.stopRequested = false;
+      const { items = [] } = message.payload || {};
+      runSyncToAccount(adapter, items);
+      sendResponse({ success: true });
+      return false;
+    }
   }
 });
